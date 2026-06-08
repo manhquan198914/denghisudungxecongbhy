@@ -9,38 +9,92 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TraCuuIndexRouteImport } from './routes/tra-cuu.index'
+import { Route as TraCuuCodeRouteImport } from './routes/tra-cuu.$code'
 
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TraCuuIndexRoute = TraCuuIndexRouteImport.update({
+  id: '/tra-cuu/',
+  path: '/tra-cuu/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TraCuuCodeRoute = TraCuuCodeRouteImport.update({
+  id: '/tra-cuu/$code',
+  path: '/tra-cuu/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
+  '/auth': typeof AuthRoute
+  '/tra-cuu/$code': typeof TraCuuCodeRoute
+  '/tra-cuu/': typeof TraCuuIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
+  '/auth': typeof AuthRoute
+  '/tra-cuu/$code': typeof TraCuuCodeRoute
+  '/tra-cuu': typeof TraCuuIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
+  '/auth': typeof AuthRoute
+  '/tra-cuu/$code': typeof TraCuuCodeRoute
+  '/tra-cuu/': typeof TraCuuIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/app' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/app' | '/auth' | '/tra-cuu/$code' | '/tra-cuu'
+  id: '__root__' | '/' | '/app' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRoute
+  AuthRoute: typeof AuthRoute
+  TraCuuCodeRoute: typeof TraCuuCodeRoute
+  TraCuuIndexRoute: typeof TraCuuIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,22 +102,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tra-cuu/': {
+      id: '/tra-cuu/'
+      path: '/tra-cuu'
+      fullPath: '/tra-cuu/'
+      preLoaderRoute: typeof TraCuuIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tra-cuu/$code': {
+      id: '/tra-cuu/$code'
+      path: '/tra-cuu/$code'
+      fullPath: '/tra-cuu/$code'
+      preLoaderRoute: typeof TraCuuCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRoute,
+  AuthRoute: AuthRoute,
+  TraCuuCodeRoute: TraCuuCodeRoute,
+  TraCuuIndexRoute: TraCuuIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
