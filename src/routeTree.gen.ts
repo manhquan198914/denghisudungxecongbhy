@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TraCuuIndexRouteImport } from './routes/tra-cuu.index'
 import { Route as TraCuuCodeRouteImport } from './routes/tra-cuu.$code'
@@ -17,6 +18,11 @@ import { Route as TraCuuCodeRouteImport } from './routes/tra-cuu.$code'
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -37,12 +43,14 @@ const TraCuuCodeRoute = TraCuuCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
   '/auth': typeof AuthRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/tra-cuu/': typeof TraCuuIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
   '/auth': typeof AuthRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/tra-cuu': typeof TraCuuIndexRoute
@@ -50,20 +58,22 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/app': typeof AppRoute
   '/auth': typeof AuthRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/tra-cuu/': typeof TraCuuIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
+  fullPaths: '/' | '/app' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/tra-cuu/$code' | '/tra-cuu'
-  id: '__root__' | '/' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
+  to: '/' | '/app' | '/auth' | '/tra-cuu/$code' | '/tra-cuu'
+  id: '__root__' | '/' | '/app' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRoute
   AuthRoute: typeof AuthRoute
   TraCuuCodeRoute: typeof TraCuuCodeRoute
   TraCuuIndexRoute: typeof TraCuuIndexRoute
@@ -76,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -104,6 +121,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRoute,
   AuthRoute: AuthRoute,
   TraCuuCodeRoute: TraCuuCodeRoute,
   TraCuuIndexRoute: TraCuuIndexRoute,
