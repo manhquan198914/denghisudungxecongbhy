@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TraCuuIndexRouteImport } from './routes/tra-cuu.index'
+import { Route as TraCuuCodeRouteImport } from './routes/tra-cuu.$code'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -28,34 +29,43 @@ const TraCuuIndexRoute = TraCuuIndexRouteImport.update({
   path: '/tra-cuu/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TraCuuCodeRoute = TraCuuCodeRouteImport.update({
+  id: '/tra-cuu/$code',
+  path: '/tra-cuu/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/tra-cuu/': typeof TraCuuIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/tra-cuu': typeof TraCuuIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/tra-cuu/': typeof TraCuuIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/tra-cuu/'
+  fullPaths: '/' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/tra-cuu'
-  id: '__root__' | '/' | '/auth' | '/tra-cuu/'
+  to: '/' | '/auth' | '/tra-cuu/$code' | '/tra-cuu'
+  id: '__root__' | '/' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  TraCuuCodeRoute: typeof TraCuuCodeRoute
   TraCuuIndexRoute: typeof TraCuuIndexRoute
 }
 
@@ -82,12 +92,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TraCuuIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tra-cuu/$code': {
+      id: '/tra-cuu/$code'
+      path: '/tra-cuu/$code'
+      fullPath: '/tra-cuu/$code'
+      preLoaderRoute: typeof TraCuuCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  TraCuuCodeRoute: TraCuuCodeRoute,
   TraCuuIndexRoute: TraCuuIndexRoute,
 }
 export const routeTree = rootRouteImport
