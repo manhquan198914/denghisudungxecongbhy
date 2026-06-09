@@ -41,6 +41,24 @@ function DocumentPage() {
     }
   }, [booking?.id, logFn]);
 
+  // Auto-trigger action from query string (?action=print|word|pdf) used by the post-submit success card.
+  useEffect(() => {
+    if (!booking?.id) return;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("action");
+    if (!action) return;
+    // Clear the param so reloads don't re-trigger
+    const url = new URL(window.location.href);
+    url.searchParams.delete("action");
+    window.history.replaceState({}, "", url.toString());
+    const t = setTimeout(() => {
+      if (action === "print" || action === "pdf") handlePrint();
+      else if (action === "word") handleWord();
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking?.id]);
+
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center text-muted-foreground">
