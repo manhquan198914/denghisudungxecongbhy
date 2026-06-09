@@ -83,7 +83,7 @@ export const createBookingRequest = createServerFn({ method: "POST" })
       subject: `[Đặt xe] Yêu cầu mới ${row.request_code ?? row.tracking_code}`,
       body: `Có yêu cầu đặt xe mới từ ${data.requester_name} (${data.department}). Mã: ${row.request_code}`,
       status: "queued",
-      booking_id: row.id,
+      related_booking_id: row.id,
     });
     return row;
   });
@@ -228,7 +228,7 @@ export const approveBooking = createServerFn({ method: "POST" })
       subject: `[Đặt xe] Yêu cầu ${booking.request_code ?? booking.tracking_code} đã được duyệt`,
       body: `Yêu cầu của bạn đã được duyệt. Mã: ${booking.request_code ?? booking.tracking_code}`,
       status: "queued",
-      booking_id: data.id,
+      related_booking_id: data.id,
     });
     return { ok: true };
   });
