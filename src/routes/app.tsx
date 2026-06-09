@@ -10,11 +10,14 @@ export const Route = createFileRoute("/app")({
 });
 
 function AppShell() {
-  const { user, roles, loading, isAdmin, isApprover, isDriver, signOut, mustChangePassword } = useAuth();
+  const { user, roles, loading, isAdmin, isApprover, isApproverL1, isApproverL2, isDriver, signOut, mustChangePassword } = useAuth();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!loading && user && mustChangePassword) navigate({ to: "/change-password" });
-  }, [loading, user, mustChangePassword, navigate]);
+    if (loading || !user) return;
+    if (mustChangePassword) { navigate({ to: "/change-password" }); return; }
+    // L1 approvers land directly on their approval queue
+    if (isApproverL1 && !isAdmin && !isApproverL2) navigate({ to: "/admin/approvals" });
+  }, [loading, user, mustChangePassword, isApproverL1, isApproverL2, isAdmin, navigate]);
 
   if (loading) return <div className="p-8 text-center text-muted-foreground">Đang tải...</div>;
 
@@ -55,8 +58,17 @@ function AppShell() {
                 <strong> approver</strong> (TP Tổ chức Tổng hợp), <strong>driver</strong> (Lái xe) hoặc <strong>admin</strong>.
               </p>
             )}
+            {isApprover && (
+              <div className="rounded-md border bg-muted/40 p-3 space-y-2">
+                <div className="font-medium">Phê duyệt yêu cầu đặt xe</div>
+                <Button onClick={() => navigate({ to: "/admin/approvals" })}>
+                  {isApproverL1 && !isApproverL2 ? "Vào trang phê duyệt cấp 1"
+                    : isApproverL2 && !isApproverL1 ? "Vào trang phê duyệt cấp 2"
+                    : "Vào trang phê duyệt"}
+                </Button>
+              </div>
+            )}
             <ul className="list-disc pl-5 text-muted-foreground space-y-1">
-              {isApprover && <li>Duyệt yêu cầu đặt xe</li>}
               {isDriver && (
                 <li>
                   <Button size="sm" variant="outline" className="h-auto py-1" onClick={() => navigate({ to: "/driver/schedule" })}>
