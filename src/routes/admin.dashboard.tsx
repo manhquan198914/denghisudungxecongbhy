@@ -30,9 +30,9 @@ function Dashboard() {
 
         const [today, pending, approved, monthDone, vehicles, drivers, depts] = await Promise.all([
           supabase.from("booking_requests").select("id", { count: "exact", head: true }).gte("created_at", todayStart.toISOString()),
-          supabase.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
-          supabase.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "approved"),
-          supabase.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "approved").gte("created_at", monthStart.toISOString()),
+          supabase.from("booking_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "pending_level_1", "pending_level_2"]),
+          supabase.from("booking_requests").select("id", { count: "exact", head: true }).in("status", ["approved", "approved_final", "assigned", "in_progress"]),
+          supabase.from("booking_requests").select("id", { count: "exact", head: true }).in("status", ["approved", "approved_final"]).gte("created_at", monthStart.toISOString()),
           supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("status", "available"),
           supabase.from("drivers").select("id", { count: "exact", head: true }).eq("status", "available"),
           supabase.from("departments").select("id", { count: "exact", head: true }).eq("active", true),

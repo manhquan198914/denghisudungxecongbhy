@@ -25,7 +25,7 @@ function Page() {
   const refresh = async () => {
     try {
       const all = await listFn() as Role[];
-      setRows(all.filter(r => r.role === "approver"));
+      setRows(all.filter(r => r.role === "approver_level_1" || r.role === "approver"));
     } catch (e) { toast.error((e as Error).message); }
   };
   useEffect(() => { refresh(); }, []);
@@ -33,7 +33,7 @@ function Page() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await upsertFn({ data: { ...form, role: "approver", department: "Phòng Tổ Chức Tổng Hợp" } });
+      await upsertFn({ data: { ...form, role: "approver_level_1", department: "Phòng Tổ Chức Tổng Hợp" } });
       toast.success("Đã thêm người phê duyệt");
       setForm({ email: "", full_name: "", phone: "", note: "" });
       refresh();
