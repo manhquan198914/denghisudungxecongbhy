@@ -217,7 +217,21 @@ export type Database = {
           document_status: string | null
           driver_id: string | null
           end_time: string
+          final_approver_name: string | null
+          final_approver_title: string | null
           id: string
+          level_1_approved_at: string | null
+          level_1_approved_by: string | null
+          level_1_note: string | null
+          level_1_reject_reason: string | null
+          level_1_rejected_at: string | null
+          level_1_rejected_by: string | null
+          level_2_approved_at: string | null
+          level_2_approved_by: string | null
+          level_2_note: string | null
+          level_2_reject_reason: string | null
+          level_2_rejected_at: string | null
+          level_2_rejected_by: string | null
           notes: string | null
           passengers: number
           pickup_location: string
@@ -251,7 +265,21 @@ export type Database = {
           document_status?: string | null
           driver_id?: string | null
           end_time: string
+          final_approver_name?: string | null
+          final_approver_title?: string | null
           id?: string
+          level_1_approved_at?: string | null
+          level_1_approved_by?: string | null
+          level_1_note?: string | null
+          level_1_reject_reason?: string | null
+          level_1_rejected_at?: string | null
+          level_1_rejected_by?: string | null
+          level_2_approved_at?: string | null
+          level_2_approved_by?: string | null
+          level_2_note?: string | null
+          level_2_reject_reason?: string | null
+          level_2_rejected_at?: string | null
+          level_2_rejected_by?: string | null
           notes?: string | null
           passengers?: number
           pickup_location: string
@@ -285,7 +313,21 @@ export type Database = {
           document_status?: string | null
           driver_id?: string | null
           end_time?: string
+          final_approver_name?: string | null
+          final_approver_title?: string | null
           id?: string
+          level_1_approved_at?: string | null
+          level_1_approved_by?: string | null
+          level_1_note?: string | null
+          level_1_reject_reason?: string | null
+          level_1_rejected_at?: string | null
+          level_1_rejected_by?: string | null
+          level_2_approved_at?: string | null
+          level_2_approved_by?: string | null
+          level_2_note?: string | null
+          level_2_reject_reason?: string | null
+          level_2_rejected_at?: string | null
+          level_2_rejected_by?: string | null
           notes?: string | null
           passengers?: number
           pickup_location?: string
@@ -694,12 +736,22 @@ export type Database = {
         | "viewer"
         | "super_admin"
         | "report_user"
+        | "approver_level_1"
+        | "approver_level_2"
       booking_status:
         | "pending"
         | "approved"
         | "rejected"
         | "cancelled"
         | "completed"
+        | "pending_level_1"
+        | "approved_level_1"
+        | "rejected_level_1"
+        | "pending_level_2"
+        | "approved_final"
+        | "rejected_level_2"
+        | "assigned"
+        | "in_progress"
       vehicle_type: "transfer" | "sedan_4" | "van_7" | "van_16"
     }
     CompositeTypes: {
@@ -835,6 +887,8 @@ export const Constants = {
         "viewer",
         "super_admin",
         "report_user",
+        "approver_level_1",
+        "approver_level_2",
       ],
       booking_status: [
         "pending",
@@ -842,6 +896,14 @@ export const Constants = {
         "rejected",
         "cancelled",
         "completed",
+        "pending_level_1",
+        "approved_level_1",
+        "rejected_level_1",
+        "pending_level_2",
+        "approved_final",
+        "rejected_level_2",
+        "assigned",
+        "in_progress",
       ],
       vehicle_type: ["transfer", "sedan_4", "van_7", "van_16"],
     },
