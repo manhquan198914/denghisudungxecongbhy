@@ -72,6 +72,7 @@ function SettingsPage() {
   const cal = settings.google_calendar ?? {};
   const rules = settings.booking_rules ?? {};
   const sec = settings.security ?? {};
+  const doc = settings.document ?? {};
 
   return (
     <div className="space-y-4">
@@ -85,6 +86,7 @@ function SettingsPage() {
           <TabsTrigger value="rules">Quy tắc đặt xe</TabsTrigger>
           <TabsTrigger value="db">Database & Backup</TabsTrigger>
           <TabsTrigger value="security">Bảo mật & phân quyền</TabsTrigger>
+          <TabsTrigger value="document">Tài liệu</TabsTrigger>
         </TabsList>
 
         {/* SYSTEM INFO */}
@@ -312,6 +314,27 @@ function SettingsPage() {
                 <Label>Bật ghi nhật ký kiểm toán</Label>
               </div>
               <Button onClick={() => doSave("security")} disabled={savingKey === "security"}>
+                <Save className="mr-2 h-4 w-4" /> Lưu thay đổi
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+        {/* DOCUMENT */}
+        <TabsContent value="document">
+          <Card>
+            <CardHeader><CardTitle>Tài liệu in / xuất</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={doc.show_department_manager_signature !== false}
+                  onCheckedChange={(v) => update("document", { show_department_manager_signature: v })}
+                />
+                <Label>Hiển thị cột "Xác nhận Trưởng Phòng/Ban quản lý" trong Giấy đề nghị sử dụng xe</Label>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Khi tắt, mục chữ ký chỉ còn 2 cột: Người đề nghị và Lãnh đạo phê duyệt.
+              </p>
+              <Button onClick={() => doSave("document")} disabled={savingKey === "document"}>
                 <Save className="mr-2 h-4 w-4" /> Lưu thay đổi
               </Button>
             </CardContent>
