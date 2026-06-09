@@ -396,17 +396,33 @@ function DbTab({
     const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
   };
 
+  const tablesReachable = stats
+    ? Object.values(stats.counts).filter((n) => n !== null).length
+    : 0;
+  const tablesTotal = stats ? Object.keys(stats.counts).length : 0;
+  const fullyConnected = !!stats?.connected && tablesReachable === tablesTotal && tablesTotal > 0;
+
   return (
     <Card>
       <CardHeader><CardTitle className="flex items-center gap-2"><Database className="h-5 w-5"/> Database & Backup</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         {stats && !stats.connected && (
-          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-            Database chưa được kết nối. Không thể lưu dữ liệu thực.
+          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4" />
+            Không thể truy cập database. Vui lòng kiểm tra cấu hình Supabase.
           </div>
         )}
-        {stats?.connected && (
-          <Badge variant="outline" className="bg-success/15 text-success">Đã kết nối</Badge>
+        {fullyConnected && (
+          <div className="rounded-md border border-success/40 bg-success/10 p-3 text-sm text-success flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4" />
+            Database kết nối thành công ({tablesReachable}/{tablesTotal} bảng truy cập được).
+          </div>
+        )}
+        {stats?.connected && !fullyConnected && (
+          <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4" />
+            Đã kết nối nhưng {tablesTotal - tablesReachable} bảng không truy cập được.
+          </div>
         )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {stats &&
@@ -418,6 +434,16 @@ function DbTab({
             ))}
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant="default"
+            onClick={async () => {
+              await refresh();
+              toast.success("Đã kiểm tra kết nối database");
+            }}
+            disabled={loading}
+          >
+            <PlugZap className={`mr-2 h-4 w-4 ${loading ? "animate-pulse" : ""}`} /> Kiểm tra kết nối
+          </Button>
           <Button variant="outline" onClick={refresh} disabled={loading}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Làm mới
           </Button>
