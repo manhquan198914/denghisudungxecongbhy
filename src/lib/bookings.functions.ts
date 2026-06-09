@@ -76,19 +76,30 @@ export const createBookingRequest = createServerFn({ method: "POST" })
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const request_code = await nextRequestCode();
+    const { passenger_list, ...bookingFields } = data;
     const { data: row, error } = await supabaseAdmin
       .from("booking_requests")
-      .insert({ ...data, status: "pending", request_code })
+      .insert({ ...bookingFields, status: "pending", request_code })
       .select("id, tracking_code, request_code")
       .single();
     if (error) throw new Error(error.message);
+    if (passenger_list && passenger_list.length > 0) {
+      await supabaseAdmin.from("trip_passengers").insert(
+        passenger_list.map((p, i) => ({
+          booking_id: row.id,
+          full_name: p.full_name,
+          position: p.position ?? null,
+          phone: p.phone ?? null,
+          sort_order: i,
+        })),
+      );
+    }
     await writeAudit({
       userEmail: data.requester_email ?? null,
       action: "create_booking",
       entity_id: row.id,
-      new_value: { request_code: row.request_code, ...data },
+      new_value: { request_code: row.request_code, ...bookingFields },
     });
-    // Email log placeholder (real SMTP wired in later phase)
     await supabaseAdmin.from("email_logs").insert({
       to_email: "approver@vietinbank.local",
       subject: `[Đặt xe] Yêu cầu mới ${row.request_code ?? row.tracking_code}`,
