@@ -7,23 +7,28 @@ export type AppRole = "super_admin" | "admin" | "approver" | "driver" | "report_
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchRoles = async (uid: string) => {
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", uid);
-      setRoles((data ?? []).map((r) => r.role as AppRole));
+    const fetchProfile = async (uid: string) => {
+      const [{ data: rolesData }, { data: prof }] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", uid),
+        supabase.from("profiles").select("must_change_password").eq("id", uid).maybeSingle(),
+      ]);
+      setRoles((rolesData ?? []).map((r) => r.role as AppRole));
+      setMustChangePassword(!!(prof as { must_change_password?: boolean } | null)?.must_change_password);
     };
 
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       setUser(session?.user ?? null);
-      if (session?.user) setTimeout(() => fetchRoles(session.user.id), 0);
-      else setRoles([]);
+      if (session?.user) setTimeout(() => fetchProfile(session.user.id), 0);
+      else { setRoles([]); setMustChangePassword(false); }
     });
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       setUser(session?.user ?? null);
-      if (session?.user) await fetchRoles(session.user.id);
+      if (session?.user) await fetchProfile(session.user.id);
       setLoading(false);
     });
 
@@ -35,6 +40,7 @@ export function useAuth() {
     user,
     roles,
     loading,
+    mustChangePassword,
     isSuperAdmin: isSuper,
     isAdmin: isSuper || roles.includes("admin"),
     isApprover: isSuper || roles.includes("admin") || roles.includes("approver"),
