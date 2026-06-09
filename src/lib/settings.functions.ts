@@ -2,7 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const DEFAULTS: Record<string, Record<string, unknown>> = {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type JsonObj = Record<string, any>;
+
+const DEFAULTS: Record<string, JsonObj> = {
   system_info: {
     system_name: "Hệ thống Quản lý Xe Công Vụ",
     branch_name: "VietinBank Bắc Hưng Yên",
@@ -60,28 +63,29 @@ async function assertAdmin(userId: string) {
   if (!data?.length) throw new Error("Bạn không có quyền Admin");
 }
 
-export const getAllSettings = createServerFn({ method: "GET" }).handler(async () => {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("app_settings").select("key, value");
-  if (error) throw new Error(error.message);
-  const out: Record<string, Record<string, unknown>> = { ...DEFAULTS };
-  for (const k of Object.keys(DEFAULTS)) out[k] = { ...DEFAULTS[k] };
-  for (const row of data ?? []) {
-    if (out[row.key]) out[row.key] = { ...out[row.key], ...(row.value as Record<string, unknown>) };
-    else out[row.key] = row.value as Record<string, unknown>;
-  }
-  return out;
-});
+export const getAllSettings = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Record<string, JsonObj>> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("app_settings").select("key, value");
+    if (error) throw new Error(error.message);
+    const out: Record<string, JsonObj> = {};
+    for (const k of Object.keys(DEFAULTS)) out[k] = { ...DEFAULTS[k] };
+    for (const row of data ?? []) {
+      out[row.key] = { ...(out[row.key] ?? {}), ...((row.value as JsonObj) ?? {}) };
+    }
+    return out;
+  },
+);
 
 const SaveInput = z.object({
   key: z.string().min(1).max(64),
-  value: z.record(z.string(), z.unknown()),
+  value: z.record(z.string(), z.any()),
 });
 
 export const saveSetting = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => SaveInput.parse(d))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }): Promise<{ ok: true; value: JsonObj }> => {
     await assertAdmin(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -91,24 +95,30 @@ export const saveSetting = createServerFn({ method: "POST" })
       .eq("key", data.key)
       .maybeSingle();
 
-    const merged = { ...((existing?.value as object) ?? {}), ...data.value };
+    const merged: JsonObj = { ...((existing?.value as JsonObj) ?? {}), ...data.value };
 
-    const { error } = await supabaseAdmin
-      .from("app_settings")
-      .upsert(
-        { key: data.key, value: merged, value_type: "json", updated_by: context.userId },
-        { onConflict: "key" },
-      );
+    const { error } = await supabaseAdmin.from("app_settings").upsert(
+      {
+        key: data.key,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        value: merged as any,
+        value_type: "json",
+        updated_by: context.userId,
+      },
+      { onConflict: "key" },
+    );
     if (error) throw new Error(error.message);
 
     await supabaseAdmin.from("audit_logs").insert({
       user_id: context.userId,
-      user_email: context.claims?.email ?? null,
+      user_email: (context.claims as { email?: string })?.email ?? null,
       action: "UPDATE_SETTINGS",
       entity_type: "app_settings",
       entity_id: data.key,
-      old_value: (existing?.value as never) ?? null,
-      new_value: merged as never,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      old_value: (existing?.value as any) ?? null,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      new_value: merged as any,
     });
 
     return { ok: true, value: merged };
@@ -152,19 +162,20 @@ export const getDbStats = createServerFn({ method: "GET" })
       "email_logs",
       "app_settings",
     ] as const;
-    const out: Record<string, number | null> = {};
+    const counts: Record<string, number | null> = {};
     for (const t of tables) {
       const { count, error } = await supabaseAdmin
         .from(t)
         .select("*", { count: "exact", head: true });
-      out[t] = error ? null : (count ?? 0);
+      counts[t] = error ? null : (count ?? 0);
     }
-    return { connected: true, counts: out };
+    return { connected: true, counts };
   });
 
 export const exportBookingsCsv = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  .handler(async ({ context }): Promise<any[]> => {
     await assertAdmin(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
@@ -178,11 +189,19 @@ export const exportBookingsCsv = createServerFn({ method: "GET" })
 
 export const exportDbSnapshot = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  .handler(async ({ context }): Promise<{ exported_at: string; tables: Record<string, any[]> }> => {
     await assertAdmin(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const tables = ["departments", "vehicles", "drivers", "booking_requests", "app_settings"] as const;
-    const snapshot: Record<string, unknown[]> = {};
+    const tables = [
+      "departments",
+      "vehicles",
+      "drivers",
+      "booking_requests",
+      "app_settings",
+    ] as const;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const snapshot: Record<string, any[]> = {};
     for (const t of tables) {
       const { data } = await supabaseAdmin.from(t).select("*").limit(10000);
       snapshot[t] = data ?? [];
