@@ -79,7 +79,6 @@ function DocumentPage() {
   const vehicle = booking.vehicle ?? booking.requested_vehicle ?? null;
   const deptName = booking.departments?.name ?? booking.department ?? DOC_DOTS;
   const scope = booking.trip_scope as "in_province" | "out_province" | null;
-  const approver = finalApproverFor(scope);
   const today = new Date();
 
   const handlePrint = async () => {
