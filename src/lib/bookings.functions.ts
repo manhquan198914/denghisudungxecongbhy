@@ -1,9 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const BookingInput = z.object({
   requester_name: z.string().trim().min(2).max(100),
   requester_phone: z.string().trim().regex(/^[0-9+\s().-]{8,20}$/),
+  requester_email: z.string().trim().email().max(150).optional().nullable(),
   department: z.string().trim().min(1).max(100),
   start_time: z.string().min(1),
   end_time: z.string().min(1),
@@ -14,6 +16,47 @@ const BookingInput = z.object({
   notes: z.string().max(1000).optional().nullable(),
 });
 
+async function nextRequestCode() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, "0");
+  const dd = String(today.getDate()).padStart(2, "0");
+  const prefix = `DX-${yyyy}${mm}${dd}-`;
+  const { data } = await supabaseAdmin
+    .from("booking_requests")
+    .select("request_code")
+    .like("request_code", `${prefix}%`)
+    .order("request_code", { ascending: false })
+    .limit(1);
+  let n = 1;
+  if (data?.[0]?.request_code) {
+    const m = data[0].request_code.match(/-(\d+)$/);
+    if (m) n = parseInt(m[1], 10) + 1;
+  }
+  return `${prefix}${String(n).padStart(4, "0")}`;
+}
+
+async function writeAudit(opts: {
+  userId?: string | null;
+  userEmail?: string | null;
+  action: string;
+  entity_id?: string | null;
+  old_value?: unknown;
+  new_value?: unknown;
+}) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await supabaseAdmin.from("audit_logs").insert({
+    user_id: opts.userId ?? null,
+    user_email: opts.userEmail ?? null,
+    action: opts.action,
+    entity_type: "booking",
+    entity_id: opts.entity_id ?? null,
+    old_value: (opts.old_value as never) ?? null,
+    new_value: (opts.new_value as never) ?? null,
+  });
+}
+
 export const createBookingRequest = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => BookingInput.parse(d))
   .handler(async ({ data }) => {
@@ -21,12 +64,27 @@ export const createBookingRequest = createServerFn({ method: "POST" })
       throw new Error("Thời gian về phải sau thời gian đi");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const request_code = await nextRequestCode();
     const { data: row, error } = await supabaseAdmin
       .from("booking_requests")
-      .insert({ ...data, status: "pending" })
-      .select("id, tracking_code")
+      .insert({ ...data, status: "pending", request_code })
+      .select("id, tracking_code, request_code")
       .single();
     if (error) throw new Error(error.message);
+    await writeAudit({
+      userEmail: data.requester_email ?? null,
+      action: "create_booking",
+      entity_id: row.id,
+      new_value: { request_code: row.request_code, ...data },
+    });
+    // Email log placeholder (real SMTP wired in later phase)
+    await supabaseAdmin.from("email_logs").insert({
+      to_email: "approver@vietinbank.local",
+      subject: `[Đặt xe] Yêu cầu mới ${row.request_code ?? row.tracking_code}`,
+      body: `Có yêu cầu đặt xe mới từ ${data.requester_name} (${data.department}). Mã: ${row.request_code}`,
+      status: "queued",
+      related_booking_id: row.id,
+    });
     return row;
   });
 
@@ -34,11 +92,226 @@ export const lookupBooking = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32) }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const code = data.code.toUpperCase();
     const { data: row, error } = await supabaseAdmin
       .from("booking_requests")
       .select("*, vehicles(name, plate_number), drivers(full_name, phone)")
-      .eq("tracking_code", data.code.toUpperCase())
+      .or(`tracking_code.eq.${code},request_code.eq.${code}`)
       .maybeSingle();
     if (error) throw new Error(error.message);
     return row;
+  });
+
+// ===== ADMIN/APPROVER OPS =====
+async function assertApprover(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .in("role", ["admin", "super_admin", "approver"]);
+  if (!data?.length) throw new Error("Bạn không có quyền duyệt");
+}
+
+const ListInput = z.object({
+  status: z.enum(["all", "pending", "approved", "rejected", "cancelled", "completed"]).default("all"),
+  from: z.string().optional().nullable(),
+  to: z.string().optional().nullable(),
+  search: z.string().optional().nullable(),
+}).partial();
+
+export const listBookings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => ListInput.parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertApprover(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = supabaseAdmin
+      .from("booking_requests")
+      .select("*, vehicles(name, plate_number), drivers(full_name, phone)")
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (data.status && data.status !== "all") q = q.eq("status", data.status);
+    if (data.from) q = q.gte("start_time", data.from);
+    if (data.to) q = q.lte("start_time", data.to);
+    if (data.search) q = q.or(
+      `requester_name.ilike.%${data.search}%,tracking_code.ilike.%${data.search}%,request_code.ilike.%${data.search}%,destination.ilike.%${data.search}%`,
+    );
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+// Check overlap for vehicle/driver excluding given booking id
+async function checkConflict(opts: {
+  vehicle_id?: string | null;
+  driver_id?: string | null;
+  start_time: string;
+  end_time: string;
+  exclude_id?: string;
+}) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const messages: string[] = [];
+  for (const kind of ["vehicle", "driver"] as const) {
+    const id = kind === "vehicle" ? opts.vehicle_id : opts.driver_id;
+    if (!id) continue;
+    let q = supabaseAdmin
+      .from("booking_requests")
+      .select("id, request_code, tracking_code, start_time, end_time")
+      .eq("status", "approved")
+      .lt("start_time", opts.end_time)
+      .gt("end_time", opts.start_time);
+    if (kind === "vehicle") q = q.eq("vehicle_id", id);
+    else q = q.eq("driver_id", id);
+    if (opts.exclude_id) q = q.neq("id", opts.exclude_id);
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    if (data?.length) {
+      const label = kind === "vehicle" ? "Xe" : "Lái xe";
+      messages.push(
+        `${label} đã trùng lịch với phiếu ${data[0].request_code ?? data[0].tracking_code} (${new Date(data[0].start_time).toLocaleString("vi-VN")} - ${new Date(data[0].end_time).toLocaleString("vi-VN")})`,
+      );
+    }
+  }
+  return messages;
+}
+
+const ApproveInput = z.object({
+  id: z.string().uuid(),
+  vehicle_id: z.string().uuid(),
+  driver_id: z.string().uuid(),
+});
+
+export const approveBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => ApproveInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertApprover(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking, error: bErr } = await supabaseAdmin
+      .from("booking_requests")
+      .select("*")
+      .eq("id", data.id)
+      .single();
+    if (bErr || !booking) throw new Error("Không tìm thấy yêu cầu");
+    if (booking.status !== "pending") throw new Error("Yêu cầu này không ở trạng thái chờ duyệt");
+
+    const conflicts = await checkConflict({
+      vehicle_id: data.vehicle_id,
+      driver_id: data.driver_id,
+      start_time: booking.start_time,
+      end_time: booking.end_time,
+      exclude_id: data.id,
+    });
+    if (conflicts.length) throw new Error(conflicts.join(" • "));
+
+    const { error } = await supabaseAdmin
+      .from("booking_requests")
+      .update({
+        status: "approved",
+        vehicle_id: data.vehicle_id,
+        driver_id: data.driver_id,
+        approved_by: context.userId,
+        approved_at: new Date().toISOString(),
+      })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+
+    await writeAudit({
+      userId: context.userId,
+      action: "approve_booking",
+      entity_id: data.id,
+      new_value: { vehicle_id: data.vehicle_id, driver_id: data.driver_id },
+    });
+    await supabaseAdmin.from("email_logs").insert({
+      to_email: booking.requester_email ?? "requester@unknown",
+      subject: `[Đặt xe] Yêu cầu ${booking.request_code ?? booking.tracking_code} đã được duyệt`,
+      body: `Yêu cầu của bạn đã được duyệt. Mã: ${booking.request_code ?? booking.tracking_code}`,
+      status: "queued",
+      related_booking_id: data.id,
+    });
+    return { ok: true };
+  });
+
+const RejectInput = z.object({
+  id: z.string().uuid(),
+  reason: z.string().trim().min(2).max(500),
+});
+
+export const rejectBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => RejectInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertApprover(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("booking_requests")
+      .select("status, requester_email, request_code, tracking_code")
+      .eq("id", data.id)
+      .single();
+    if (!booking) throw new Error("Không tìm thấy yêu cầu");
+    if (booking.status !== "pending") throw new Error("Chỉ có thể từ chối yêu cầu đang chờ duyệt");
+    const { error } = await supabaseAdmin
+      .from("booking_requests")
+      .update({
+        status: "rejected",
+        reject_reason: data.reason,
+        rejected_by: context.userId,
+        rejected_at: new Date().toISOString(),
+      })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await writeAudit({
+      userId: context.userId,
+      action: "reject_booking",
+      entity_id: data.id,
+      new_value: { reason: data.reason },
+    });
+    return { ok: true };
+  });
+
+export const cancelBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertApprover(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("booking_requests")
+      .update({ status: "cancelled" })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await writeAudit({ userId: context.userId, action: "cancel_booking", entity_id: data.id });
+    return { ok: true };
+  });
+
+export const completeBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertApprover(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("booking_requests")
+      .update({ status: "completed", completed_at: new Date().toISOString() })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await writeAudit({ userId: context.userId, action: "complete_booking", entity_id: data.id });
+    return { ok: true };
+  });
+
+// Resources used in approval modal
+export const listResourcesForApproval = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertApprover(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [vRes, dRes] = await Promise.all([
+      supabaseAdmin.from("vehicles").select("id, name, plate_number, vehicle_type, seats, status").eq("active", true).order("name"),
+      supabaseAdmin.from("drivers").select("id, full_name, phone, status").eq("active", true).order("full_name"),
+    ]);
+    return {
+      vehicles: vRes.data ?? [],
+      drivers: dRes.data ?? [],
+    };
   });
