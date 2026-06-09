@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { getBookingDocument, logDocumentAction } from "@/lib/bookings.functions";
 import {
+  finalApproverFor,
   tripScopeLabel,
   formatVNDateTime,
   vehicleSummary,
