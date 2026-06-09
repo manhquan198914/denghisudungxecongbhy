@@ -379,3 +379,62 @@ export const listResourcesForApproval = createServerFn({ method: "GET" })
       drivers: dRes.data ?? [],
     };
   });
+
+// Public: list active vehicles for booking form dropdown
+export const listActiveVehiclesPublic = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("vehicles")
+    .select("id, name, plate_number, seats, vehicle_type, status")
+    .eq("active", true)
+    .in("status", ["available", "busy"])
+    .order("seats", { ascending: true })
+    .order("name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+});
+
+// Public: get booking + passengers + department + vehicle/driver for document
+export const getBookingDocument = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32) }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const code = data.code.toUpperCase();
+    const { data: booking, error } = await supabaseAdmin
+      .from("booking_requests")
+      .select(
+        "*, vehicle:vehicles!booking_requests_vehicle_id_fkey(id, name, plate_number, seats, vehicle_type), requested_vehicle:vehicles!booking_requests_requested_vehicle_id_fkey(id, name, plate_number, seats, vehicle_type), drivers(full_name, phone), departments(id, name, code)"
+      )
+      .or(`tracking_code.eq.${code},request_code.eq.${code}`)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!booking) return null;
+    const { data: passengers } = await supabaseAdmin
+      .from("trip_passengers")
+      .select("full_name, position, phone, sort_order")
+      .eq("booking_id", booking.id)
+      .order("sort_order", { ascending: true });
+    return { booking, passengers: passengers ?? [] };
+  });
+
+export const logDocumentAction = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      booking_id: z.string().uuid(),
+      action: z.enum([
+        "view_vehicle_request_document",
+        "print_vehicle_request_document",
+        "download_vehicle_request_word",
+        "download_vehicle_request_pdf",
+      ]),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("audit_logs").insert({
+      action: data.action,
+      entity_type: "booking",
+      entity_id: data.booking_id,
+    });
+    return { ok: true };
+  });
