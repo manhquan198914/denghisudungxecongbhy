@@ -67,13 +67,54 @@ export type Database = {
           },
         ]
       }
+      audit_logs: {
+        Row: {
+          action: string
+          created_at: string
+          entity_id: string | null
+          entity_type: string
+          id: string
+          ip_address: string | null
+          new_value: Json | null
+          old_value: Json | null
+          user_email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+          ip_address?: string | null
+          new_value?: Json | null
+          old_value?: Json | null
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string
+          id?: string
+          ip_address?: string | null
+          new_value?: Json | null
+          old_value?: Json | null
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       booking_requests: {
         Row: {
           approved_at: string | null
           approved_by: string | null
           calendar_event_id: string | null
+          completed_at: string | null
           created_at: string
           department: string
+          department_id: string | null
           destination: string
           driver_id: string | null
           end_time: string
@@ -83,6 +124,10 @@ export type Database = {
           pickup_location: string
           purpose: string
           reject_reason: string | null
+          rejected_at: string | null
+          rejected_by: string | null
+          request_code: string | null
+          requester_email: string | null
           requester_name: string
           requester_phone: string
           start_time: string
@@ -95,8 +140,10 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           calendar_event_id?: string | null
+          completed_at?: string | null
           created_at?: string
           department: string
+          department_id?: string | null
           destination: string
           driver_id?: string | null
           end_time: string
@@ -106,6 +153,10 @@ export type Database = {
           pickup_location: string
           purpose: string
           reject_reason?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
+          request_code?: string | null
+          requester_email?: string | null
           requester_name: string
           requester_phone: string
           start_time: string
@@ -118,8 +169,10 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           calendar_event_id?: string | null
+          completed_at?: string | null
           created_at?: string
           department?: string
+          department_id?: string | null
           destination?: string
           driver_id?: string | null
           end_time?: string
@@ -129,6 +182,10 @@ export type Database = {
           pickup_location?: string
           purpose?: string
           reject_reason?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
+          request_code?: string | null
+          requester_email?: string | null
           requester_name?: string
           requester_phone?: string
           start_time?: string
@@ -138,6 +195,13 @@ export type Database = {
           vehicle_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "booking_requests_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "booking_requests_driver_id_fkey"
             columns: ["driver_id"]
@@ -154,42 +218,119 @@ export type Database = {
           },
         ]
       }
+      departments: {
+        Row: {
+          active: boolean
+          code: string | null
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          code?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          code?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       drivers: {
         Row: {
           active: boolean
           created_at: string
+          department_id: string | null
           email: string | null
           full_name: string
           id: string
           license_no: string | null
           notes: string | null
           phone: string | null
+          status: string
           updated_at: string
           user_id: string | null
         }
         Insert: {
           active?: boolean
           created_at?: string
+          department_id?: string | null
           email?: string | null
           full_name: string
           id?: string
           license_no?: string | null
           notes?: string | null
           phone?: string | null
+          status?: string
           updated_at?: string
           user_id?: string | null
         }
         Update: {
           active?: boolean
           created_at?: string
+          department_id?: string | null
           email?: string | null
           full_name?: string
           id?: string
           license_no?: string | null
           notes?: string | null
           phone?: string | null
+          status?: string
           updated_at?: string
           user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drivers_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_logs: {
+        Row: {
+          body: string
+          created_at: string
+          error_message: string | null
+          id: string
+          related_booking_id: string | null
+          status: string
+          subject: string
+          to_email: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          related_booking_id?: string | null
+          status?: string
+          subject: string
+          to_email: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          related_booking_id?: string | null
+          status?: string
+          subject?: string
+          to_email?: string
         }
         Relationships: []
       }
@@ -198,33 +339,47 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           department: string | null
+          department_id: string | null
           email: string | null
           full_name: string | null
           id: string
           phone: string | null
+          status: string
           updated_at: string
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
           department?: string | null
+          department_id?: string | null
           email?: string | null
           full_name?: string | null
           id: string
           phone?: string | null
+          status?: string
           updated_at?: string
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
           department?: string | null
+          department_id?: string | null
           email?: string | null
           full_name?: string | null
           id?: string
           phone?: string | null
+          status?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       role_assignments: {
         Row: {
@@ -286,9 +441,11 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          note: string | null
           notes: string | null
           plate_number: string | null
           seats: number
+          status: string
           updated_at: string
           vehicle_type: Database["public"]["Enums"]["vehicle_type"]
         }
@@ -297,9 +454,11 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          note?: string | null
           notes?: string | null
           plate_number?: string | null
           seats?: number
+          status?: string
           updated_at?: string
           vehicle_type?: Database["public"]["Enums"]["vehicle_type"]
         }
@@ -308,9 +467,11 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          note?: string | null
           notes?: string | null
           plate_number?: string | null
           seats?: number
+          status?: string
           updated_at?: string
           vehicle_type?: Database["public"]["Enums"]["vehicle_type"]
         }
@@ -330,7 +491,13 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "approver" | "driver" | "viewer"
+      app_role:
+        | "admin"
+        | "approver"
+        | "driver"
+        | "viewer"
+        | "super_admin"
+        | "report_user"
       booking_status:
         | "pending"
         | "approved"
@@ -465,7 +632,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "approver", "driver", "viewer"],
+      app_role: [
+        "admin",
+        "approver",
+        "driver",
+        "viewer",
+        "super_admin",
+        "report_user",
+      ],
       booking_status: [
         "pending",
         "approved",
