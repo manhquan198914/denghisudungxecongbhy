@@ -41,6 +41,26 @@ function DocumentPage() {
     }
   }, [booking?.id, logFn]);
 
+  // Auto-trigger action from ?action=print|word|pdf (used by post-submit success card).
+  // Triggers a synthetic click on the matching toolbar button once it's rendered.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!booking?.id) return;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("action");
+    if (!action) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("action");
+    window.history.replaceState({}, "", url.toString());
+    const t = setTimeout(() => {
+      const btn = document.querySelector<HTMLButtonElement>(`[data-doc-action="${action}"]`);
+      btn?.click();
+    }, 500);
+    return () => clearTimeout(t);
+  }, [booking?.id]);
+
+
+
 
   if (isLoading) {
     return (
