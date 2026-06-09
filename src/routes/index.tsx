@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,8 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createBookingRequest } from "@/lib/bookings.functions";
-import { DEPARTMENTS } from "@/lib/booking-constants";
-import { Car, CheckCircle2, Copy } from "lucide-react";
+import { listActiveDepartments } from "@/lib/departments.functions";
+import { Car, CheckCircle2, Copy, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -39,13 +39,27 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
+type Dept = { id: string; code: string | null; name: string };
+
 function HomePage() {
   const submit = useServerFn(createBookingRequest);
+  const fetchDepts = useServerFn(listActiveDepartments);
   const [submitted, setSubmitted] = useState<{ code: string } | null>(null);
+  const [depts, setDepts] = useState<Dept[] | null>(null);
+  const [deptsLoading, setDeptsLoading] = useState(true);
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { passengers: 1 },
   });
+
+  useEffect(() => {
+    let mounted = true;
+    fetchDepts()
+      .then((rows) => { if (mounted) setDepts(rows as Dept[]); })
+      .catch(() => { if (mounted) setDepts([]); })
+      .finally(() => { if (mounted) setDeptsLoading(false); });
+    return () => { mounted = false; };
+  }, [fetchDepts]);
 
   const onSubmit = async (values: FormData) => {
     try {
@@ -147,14 +161,23 @@ function HomePage() {
                   <Select
                     value={form.watch("department")}
                     onValueChange={(v) => form.setValue("department", v, { shouldValidate: true })}
+                    disabled={deptsLoading || !depts || depts.length === 0}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Chọn phòng ban" />
+                      {deptsLoading ? (
+                        <span className="inline-flex items-center gap-2 text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin" /> Đang tải phòng ban...
+                        </span>
+                      ) : !depts || depts.length === 0 ? (
+                        <span className="text-muted-foreground">Không có phòng ban khả dụng</span>
+                      ) : (
+                        <SelectValue placeholder="Chọn phòng ban" />
+                      )}
                     </SelectTrigger>
                     <SelectContent>
-                      {DEPARTMENTS.map((d) => (
-                        <SelectItem key={d} value={d}>
-                          {d}
+                      {(depts ?? []).map((d) => (
+                        <SelectItem key={d.id} value={d.name}>
+                          {d.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
