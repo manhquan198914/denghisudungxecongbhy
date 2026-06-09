@@ -41,6 +41,27 @@ function DocumentPage() {
     }
   }, [booking?.id, logFn]);
 
+  // Auto-trigger action from ?action=print|word|pdf (used by post-submit success card).
+  // Triggers a synthetic click on the matching toolbar button once it's rendered.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!booking?.id) return;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("action");
+    if (!action) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("action");
+    window.history.replaceState({}, "", url.toString());
+    const t = setTimeout(() => {
+      const btn = document.querySelector<HTMLButtonElement>(`[data-doc-action="${action}"]`);
+      btn?.click();
+    }, 500);
+    return () => clearTimeout(t);
+  }, [booking?.id]);
+
+
+
+
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center text-muted-foreground">
@@ -97,9 +118,9 @@ function DocumentPage() {
     <div className="min-h-screen bg-muted/30 py-6 print:bg-white print:py-0">
       {/* Top action bar — hidden on print */}
       <div className="container mx-auto mb-4 flex flex-wrap items-center justify-end gap-2 px-4 print:hidden">
-        <Button variant="default" onClick={handlePrint}><Printer className="mr-2 h-4 w-4" /> In</Button>
-        <Button variant="outline" onClick={handleWord}><FileText className="mr-2 h-4 w-4" /> Tải Word</Button>
-        <Button variant="outline" onClick={handlePdf}><FileDown className="mr-2 h-4 w-4" /> Tải PDF</Button>
+        <Button data-doc-action="print" variant="default" onClick={handlePrint}><Printer className="mr-2 h-4 w-4" /> In</Button>
+        <Button data-doc-action="word" variant="outline" onClick={handleWord}><FileText className="mr-2 h-4 w-4" /> Tải Word</Button>
+        <Button data-doc-action="pdf" variant="outline" onClick={handlePdf}><FileDown className="mr-2 h-4 w-4" /> Tải PDF</Button>
         <Button variant="ghost" onClick={() => window.history.back()}><X className="mr-2 h-4 w-4" /> Đóng</Button>
       </div>
 

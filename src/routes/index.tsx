@@ -151,10 +151,10 @@ function HomePage() {
 
       <main className="container mx-auto px-4 py-8">
         {submitted ? (
-          <Card className="mx-auto max-w-xl border-success/40">
+          <Card className="mx-auto max-w-2xl border-success/40">
             <CardHeader className="text-center">
               <CheckCircle2 className="mx-auto h-12 w-12 text-success" />
-              <CardTitle>Yêu cầu đã được gửi</CardTitle>
+              <CardTitle className="text-xl">Yêu cầu đặt xe đã được tạo thành công</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-center">
               <p className="text-sm text-muted-foreground">Mã tra cứu của bạn:</p>
@@ -166,14 +166,26 @@ function HomePage() {
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="flex justify-center gap-2 pt-2">
+              <p className="text-sm text-muted-foreground">
+                Bạn có thể in hoặc tải Giấy đề nghị sử dụng xe ngay bây giờ để ký duyệt — không cần chờ phê duyệt.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                <a href={`/document/${submitted.code}`} target="_blank" rel="noreferrer">
+                  <Button variant="default">Xem giấy đề nghị</Button>
+                </a>
+                <a href={`/document/${submitted.code}?action=print`} target="_blank" rel="noreferrer">
+                  <Button variant="outline">In giấy đề nghị</Button>
+                </a>
+                <a href={`/document/${submitted.code}?action=word`} target="_blank" rel="noreferrer">
+                  <Button variant="outline">Tải Word (.docx)</Button>
+                </a>
+                <a href={`/document/${submitted.code}?action=pdf`} target="_blank" rel="noreferrer">
+                  <Button variant="outline">Tải PDF</Button>
+                </a>
                 <Link to="/tra-cuu/$code" params={{ code: submitted.code }}>
-                  <Button variant="default">Theo dõi yêu cầu</Button>
+                  <Button variant="secondary">Theo dõi yêu cầu</Button>
                 </Link>
-                <Link to="/document/$code" params={{ code: submitted.code }}>
-                  <Button variant="outline">Xem giấy đề nghị</Button>
-                </Link>
-                <Button variant="outline" onClick={() => setSubmitted(null)}>Đặt thêm</Button>
+                <Button variant="ghost" onClick={() => setSubmitted(null)}>Quay lại / Đặt thêm</Button>
               </div>
             </CardContent>
           </Card>

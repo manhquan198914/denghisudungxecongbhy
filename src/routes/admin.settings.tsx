@@ -10,6 +10,7 @@ import {
   exportBookingsCsv,
   exportDbSnapshot,
 } from "@/lib/settings.functions";
+import { useAuth } from "@/hooks/use-auth";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Save, Send, RefreshCw, Database, AlertTriangle, Download } from "lucide-react";
+import { Loader2, Save, Send, RefreshCw, Database, AlertTriangle, Download, CheckCircle2, PlugZap } from "lucide-react";
 
 export const Route = createFileRoute("/admin/settings")({ component: SettingsPage });
 
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/admin/settings")({ component: SettingsPag
 type SettingsMap = Record<string, Record<string, any>>;
 
 function SettingsPage() {
+  const { isAdmin } = useAuth();
   const fetchAll = useServerFn(getAllSettings);
   const save = useServerFn(saveSetting);
   const testEmail = useServerFn(sendTestEmail);
@@ -84,7 +86,7 @@ function SettingsPage() {
           <TabsTrigger value="email">Email thông báo</TabsTrigger>
           <TabsTrigger value="calendar">Google Calendar</TabsTrigger>
           <TabsTrigger value="rules">Quy tắc đặt xe</TabsTrigger>
-          <TabsTrigger value="db">Database & Backup</TabsTrigger>
+          {isAdmin && <TabsTrigger value="db">Database & Backup</TabsTrigger>}
           <TabsTrigger value="security">Bảo mật & phân quyền</TabsTrigger>
           <TabsTrigger value="document">Tài liệu</TabsTrigger>
         </TabsList>
@@ -282,10 +284,12 @@ function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* DATABASE */}
-        <TabsContent value="db">
-          <DbTab fetchStats={fetchStats} exportCsv={exportCsv} exportSnap={exportSnap} />
-        </TabsContent>
+        {/* DATABASE — admin only */}
+        {isAdmin && (
+          <TabsContent value="db">
+            <DbTab fetchStats={fetchStats} exportCsv={exportCsv} exportSnap={exportSnap} />
+          </TabsContent>
+        )}
 
         {/* SECURITY */}
         <TabsContent value="security">
@@ -392,17 +396,33 @@ function DbTab({
     const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
   };
 
+  const tablesReachable = stats
+    ? Object.values(stats.counts).filter((n) => n !== null).length
+    : 0;
+  const tablesTotal = stats ? Object.keys(stats.counts).length : 0;
+  const fullyConnected = !!stats?.connected && tablesReachable === tablesTotal && tablesTotal > 0;
+
   return (
     <Card>
       <CardHeader><CardTitle className="flex items-center gap-2"><Database className="h-5 w-5"/> Database & Backup</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         {stats && !stats.connected && (
-          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-            Database chưa được kết nối. Không thể lưu dữ liệu thực.
+          <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4" />
+            Không thể truy cập database. Vui lòng kiểm tra cấu hình Supabase.
           </div>
         )}
-        {stats?.connected && (
-          <Badge variant="outline" className="bg-success/15 text-success">Đã kết nối</Badge>
+        {fullyConnected && (
+          <div className="rounded-md border border-success/40 bg-success/10 p-3 text-sm text-success flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4" />
+            Database kết nối thành công ({tablesReachable}/{tablesTotal} bảng truy cập được).
+          </div>
+        )}
+        {stats?.connected && !fullyConnected && (
+          <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4" />
+            Đã kết nối nhưng {tablesTotal - tablesReachable} bảng không truy cập được.
+          </div>
         )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {stats &&
@@ -414,6 +434,16 @@ function DbTab({
             ))}
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button
+            variant="default"
+            onClick={async () => {
+              await refresh();
+              toast.success("Đã kiểm tra kết nối database");
+            }}
+            disabled={loading}
+          >
+            <PlugZap className={`mr-2 h-4 w-4 ${loading ? "animate-pulse" : ""}`} /> Kiểm tra kết nối
+          </Button>
           <Button variant="outline" onClick={refresh} disabled={loading}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Làm mới
           </Button>
