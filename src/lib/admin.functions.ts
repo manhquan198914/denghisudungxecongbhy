@@ -216,7 +216,7 @@ const VehicleInput = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(150),
   plate_number: z.string().trim().max(30).optional().nullable(),
-  vehicle_type: z.string().trim().max(50).optional().nullable(),
+  vehicle_type: z.enum(["sedan_4", "transfer", "van_7", "van_16"]),
   seats: z.number().int().min(1).max(60),
   status: z.enum(["available", "busy", "maintenance", "inactive"]).default("available"),
   active: z.boolean().default(true),
