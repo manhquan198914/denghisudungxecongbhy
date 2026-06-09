@@ -92,6 +92,23 @@ function DocumentPage() {
     window.print();
   };
 
+  // Auto-trigger action from ?action=print|word|pdf (used by post-submit success card)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("action");
+    if (!action) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("action");
+    window.history.replaceState({}, "", url.toString());
+    const t = setTimeout(() => {
+      if (action === "print" || action === "pdf") handlePrint();
+      else if (action === "word") handleWord();
+    }, 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const fileBase = `Giay-de-nghi-su-dung-xe-${booking.request_code ?? booking.tracking_code}`;
 
   return (
