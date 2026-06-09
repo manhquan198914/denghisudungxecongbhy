@@ -50,6 +50,9 @@ const DEFAULTS: Record<string, JsonObj> = {
     block_inactive_users: true,
     audit_log_enabled: true,
   },
+  document: {
+    show_department_manager_signature: true,
+  },
 };
 
 async function assertAdmin(userId: string) {
