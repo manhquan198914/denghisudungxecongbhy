@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,11 @@ export const Route = createFileRoute("/app")({
 });
 
 function AppShell() {
-  const { user, roles, loading, isAdmin, isApprover, isDriver, signOut } = useAuth();
+  const { user, roles, loading, isAdmin, isApprover, isDriver, signOut, mustChangePassword } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!loading && user && mustChangePassword) navigate({ to: "/change-password" });
+  }, [loading, user, mustChangePassword, navigate]);
 
   if (loading) return <div className="p-8 text-center text-muted-foreground">Đang tải...</div>;
 

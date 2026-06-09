@@ -32,15 +32,18 @@ function AdminError({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 function AdminLayout() {
-  const { user, loading, isAdmin, isApprover, isReportUser, isDriver, isViewer, roles, signOut } = useAuth();
+  const { user, loading, isAdmin, isApprover, isReportUser, isDriver, isViewer, roles, signOut, mustChangePassword } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!loading && !user) navigate({ to: "/auth" });
-  }, [loading, user, navigate]);
+    if (loading) return;
+    if (!user) { navigate({ to: "/auth" }); return; }
+    if (mustChangePassword) navigate({ to: "/change-password" });
+  }, [loading, user, mustChangePassword, navigate]);
 
   if (loading) return <div className="p-8 text-center text-muted-foreground">Đang tải...</div>;
   if (!user) return null;
+  if (mustChangePassword) return null;
 
   const allowed = isAdmin || isApprover || isReportUser || isDriver || isViewer;
   if (!allowed) {
