@@ -126,6 +126,9 @@ function BookingList({ status }: { status: StatusTab }) {
                 <Button size="sm" variant="outline" onClick={() => setViewing(b)}>
                   <Eye className="mr-1 h-4 w-4" /> Chi tiết
                 </Button>
+                <Link to="/document/$code" params={{ code: b.request_code ?? b.tracking_code }} target="_blank">
+                  <Button size="sm" variant="outline"><FileText className="mr-1 h-4 w-4" /> Giấy đề nghị</Button>
+                </Link>
                 {status === "pending" && (
                   <>
                     <Button size="sm" onClick={() => setSelected(b)}>
