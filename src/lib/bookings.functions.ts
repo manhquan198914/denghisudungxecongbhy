@@ -320,6 +320,28 @@ export const completeBooking = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const listDriverBookings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Find driver record linked to this auth user
+    const { data: driver } = await supabaseAdmin
+      .from("drivers")
+      .select("id, full_name")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!driver) return { driver: null, bookings: [] };
+
+    const { data: bookings, error } = await supabaseAdmin
+      .from("booking_requests")
+      .select("id, request_code, tracking_code, requester_name, department, purpose, pickup_location, destination, start_time, end_time, status, vehicles(name, plate_number)")
+      .eq("driver_id", driver.id)
+      .order("start_time", { ascending: true })
+      .limit(500);
+    if (error) throw new Error(error.message);
+    return { driver, bookings: bookings ?? [] };
+  });
+
 // Resources used in approval modal
 export const listResourcesForApproval = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
