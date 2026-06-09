@@ -26,6 +26,7 @@ export const Route = createFileRoute("/admin/settings")({ component: SettingsPag
 type SettingsMap = Record<string, Record<string, any>>;
 
 function SettingsPage() {
+  const { isAdmin } = useAuth();
   const fetchAll = useServerFn(getAllSettings);
   const save = useServerFn(saveSetting);
   const testEmail = useServerFn(sendTestEmail);
