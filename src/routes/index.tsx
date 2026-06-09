@@ -161,14 +161,23 @@ function HomePage() {
                   <Select
                     value={form.watch("department")}
                     onValueChange={(v) => form.setValue("department", v, { shouldValidate: true })}
+                    disabled={deptsLoading || !depts || depts.length === 0}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Chọn phòng ban" />
+                      {deptsLoading ? (
+                        <span className="inline-flex items-center gap-2 text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin" /> Đang tải phòng ban...
+                        </span>
+                      ) : !depts || depts.length === 0 ? (
+                        <span className="text-muted-foreground">Không có phòng ban khả dụng</span>
+                      ) : (
+                        <SelectValue placeholder="Chọn phòng ban" />
+                      )}
                     </SelectTrigger>
                     <SelectContent>
-                      {DEPARTMENTS.map((d) => (
-                        <SelectItem key={d} value={d}>
-                          {d}
+                      {(depts ?? []).map((d) => (
+                        <SelectItem key={d.id} value={d.name}>
+                          {d.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
