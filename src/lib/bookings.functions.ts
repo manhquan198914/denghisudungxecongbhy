@@ -2,11 +2,21 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+const PassengerInput = z.object({
+  full_name: z.string().trim().min(1).max(100),
+  position: z.string().trim().max(100).optional().nullable(),
+  phone: z.string().trim().max(30).optional().nullable(),
+});
+
 const BookingInput = z.object({
   requester_name: z.string().trim().min(2).max(100),
   requester_phone: z.string().trim().regex(/^[0-9+\s().-]{8,20}$/),
   requester_email: z.string().trim().email().max(150).optional().nullable(),
   department: z.string().trim().min(1).max(100),
+  department_id: z.string().uuid().optional().nullable(),
+  position: z.string().trim().max(100).optional().nullable(),
+  trip_scope: z.enum(["in_province", "out_province"]).optional().nullable(),
+  requested_vehicle_id: z.string().uuid().optional().nullable(),
   start_time: z.string().min(1),
   end_time: z.string().min(1),
   pickup_location: z.string().trim().min(1).max(255),
@@ -14,6 +24,7 @@ const BookingInput = z.object({
   purpose: z.string().trim().min(1).max(500),
   passengers: z.number().int().min(1).max(60),
   notes: z.string().max(1000).optional().nullable(),
+  passenger_list: z.array(PassengerInput).max(60).optional().default([]),
 });
 
 async function nextRequestCode() {
