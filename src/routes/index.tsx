@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,8 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createBookingRequest } from "@/lib/bookings.functions";
-import { DEPARTMENTS } from "@/lib/booking-constants";
-import { Car, CheckCircle2, Copy } from "lucide-react";
+import { listActiveDepartments } from "@/lib/departments.functions";
+import { Car, CheckCircle2, Copy, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
