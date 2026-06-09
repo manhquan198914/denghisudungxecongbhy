@@ -21,7 +21,10 @@ function Detail() {
 
   return (
     <div className="container mx-auto max-w-2xl px-4 py-8">
-      <Link to="/" className="text-sm text-muted-foreground hover:underline">← Về trang chủ</Link>
+      <div className="flex items-center justify-between">
+        <Link to="/" className="text-sm text-muted-foreground hover:underline">← Về trang chủ</Link>
+        <Link to="/document/$code" params={{ code }} className="text-sm text-primary hover:underline">Xem giấy đề nghị →</Link>
+      </div>
       <Card className="mt-4">
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
