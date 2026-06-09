@@ -112,32 +112,15 @@ function DocumentPage() {
     window.print();
   };
 
-  // Auto-trigger action from ?action=print|word|pdf (used by post-submit success card)
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const action = params.get("action");
-    if (!action) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("action");
-    window.history.replaceState({}, "", url.toString());
-    const t = setTimeout(() => {
-      if (action === "print" || action === "pdf") handlePrint();
-      else if (action === "word") handleWord();
-    }, 500);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const fileBase = `Giay-de-nghi-su-dung-xe-${booking.request_code ?? booking.tracking_code}`;
 
   return (
     <div className="min-h-screen bg-muted/30 py-6 print:bg-white print:py-0">
       {/* Top action bar — hidden on print */}
       <div className="container mx-auto mb-4 flex flex-wrap items-center justify-end gap-2 px-4 print:hidden">
-        <Button variant="default" onClick={handlePrint}><Printer className="mr-2 h-4 w-4" /> In</Button>
-        <Button variant="outline" onClick={handleWord}><FileText className="mr-2 h-4 w-4" /> Tải Word</Button>
-        <Button variant="outline" onClick={handlePdf}><FileDown className="mr-2 h-4 w-4" /> Tải PDF</Button>
+        <Button data-doc-action="print" variant="default" onClick={handlePrint}><Printer className="mr-2 h-4 w-4" /> In</Button>
+        <Button data-doc-action="word" variant="outline" onClick={handleWord}><FileText className="mr-2 h-4 w-4" /> Tải Word</Button>
+        <Button data-doc-action="pdf" variant="outline" onClick={handlePdf}><FileDown className="mr-2 h-4 w-4" /> Tải PDF</Button>
         <Button variant="ghost" onClick={() => window.history.back()}><X className="mr-2 h-4 w-4" /> Đóng</Button>
       </div>
 
