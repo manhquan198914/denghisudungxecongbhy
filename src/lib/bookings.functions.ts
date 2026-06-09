@@ -79,7 +79,7 @@ export const createBookingRequest = createServerFn({ method: "POST" })
     const { passenger_list, ...bookingFields } = data;
     const { data: row, error } = await supabaseAdmin
       .from("booking_requests")
-      .insert({ ...bookingFields, status: "pending", request_code })
+      .insert({ ...bookingFields, status: "pending_level_1" as never, request_code })
       .select("id, tracking_code, request_code")
       .single();
     if (error) throw new Error(error.message);
@@ -125,18 +125,39 @@ export const lookupBooking = createServerFn({ method: "GET" })
   });
 
 // ===== ADMIN/APPROVER OPS =====
-async function assertApprover(userId: string) {
+const APPROVER_ROLES = ["admin", "super_admin", "approver", "approver_level_1", "approver_level_2"];
+
+async function getApproverContext(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .in("role", ["admin", "super_admin", "approver"]);
-  if (!data?.length) throw new Error("Bạn không có quyền duyệt");
+    .from("user_roles").select("role").eq("user_id", userId);
+  const roles = (data ?? []).map((r) => r.role as string);
+  const isSuper = roles.includes("super_admin");
+  const isAdmin = isSuper || roles.includes("admin");
+  const isL1 = isAdmin || roles.includes("approver_level_1") || roles.includes("approver");
+  const isL2 = isAdmin || roles.includes("approver_level_2");
+  if (!roles.some((r) => APPROVER_ROLES.includes(r))) {
+    throw new Error("Bạn không có quyền duyệt");
+  }
+  return { roles, isAdmin, isSuper, isL1, isL2 };
 }
 
+async function assertApprover(userId: string) {
+  await getApproverContext(userId);
+}
+
+// Status filter "buckets" used by the approvals tabs.
+const PENDING_STATUSES = ["pending", "pending_level_1", "pending_level_2"];
+const PENDING_L1_STATUSES = ["pending", "pending_level_1"];
+const PENDING_L2_STATUSES = ["pending_level_2"];
+const APPROVED_STATUSES = ["approved", "approved_final", "assigned", "in_progress"];
+const REJECTED_STATUSES = ["rejected", "rejected_level_1", "rejected_level_2"];
+
 const ListInput = z.object({
-  status: z.enum(["all", "pending", "approved", "rejected", "cancelled", "completed"]).default("all"),
+  status: z.enum([
+    "all", "pending", "pending_l1", "pending_l2",
+    "approved", "rejected", "cancelled", "completed",
+  ]).default("all"),
   from: z.string().optional().nullable(),
   to: z.string().optional().nullable(),
   search: z.string().optional().nullable(),
@@ -146,14 +167,30 @@ export const listBookings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => ListInput.parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    await assertApprover(context.userId);
+    const ctx = await getApproverContext(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("booking_requests")
       .select("*, vehicles!booking_requests_vehicle_id_fkey(name, plate_number), drivers(full_name, phone)")
       .order("created_at", { ascending: false })
       .limit(300);
-    if (data.status && data.status !== "all") q = q.eq("status", data.status);
+
+    // Translate UI status buckets to actual DB status values
+    let statusList: string[] | null = null;
+    if (data.status === "pending") {
+      // Visibility by role: L1 sees L1 pending; L2 sees L2 pending; admin sees all
+      if (ctx.isAdmin) statusList = [...PENDING_STATUSES];
+      else if (ctx.isL2 && !ctx.isL1) statusList = [...PENDING_L2_STATUSES];
+      else if (ctx.isL1 && !ctx.isL2) statusList = [...PENDING_L1_STATUSES];
+      else statusList = [...PENDING_STATUSES];
+    } else if (data.status === "pending_l1") statusList = [...PENDING_L1_STATUSES];
+    else if (data.status === "pending_l2") statusList = [...PENDING_L2_STATUSES];
+    else if (data.status === "approved") statusList = [...APPROVED_STATUSES];
+    else if (data.status === "rejected") statusList = [...REJECTED_STATUSES];
+    else if (data.status === "completed") statusList = ["completed"];
+    else if (data.status === "cancelled") statusList = ["cancelled"];
+
+    if (statusList) q = q.in("status", statusList);
     if (data.from) q = q.gte("start_time", data.from);
     if (data.to) q = q.lte("start_time", data.to);
     if (data.search) q = q.or(
