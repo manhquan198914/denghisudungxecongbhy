@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { STATUS_LABEL, STATUS_COLOR, formatDateTime } from "@/lib/booking-constants";
-import { CheckCircle2, XCircle, Eye, Flag, Clock } from "lucide-react";
+import { CheckCircle2, XCircle, Eye, Flag, Clock, FileText } from "lucide-react";
 
 export const Route = createFileRoute("/admin/approvals")({
   head: () => ({ meta: [{ title: "Phê duyệt yêu cầu - VietinBank BHY" }] }),
