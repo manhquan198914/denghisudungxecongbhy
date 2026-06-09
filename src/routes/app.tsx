@@ -53,7 +53,7 @@ function AppShell() {
             <ul className="list-disc pl-5 text-muted-foreground">
               {isApprover && <li>Duyệt yêu cầu đặt xe (đang phát triển)</li>}
               {isDriver && <li>Xem lịch lái xe được phân công (đang phát triển)</li>}
-              {isAdmin && <li>Quản lý xe, tài xế, người dùng, báo cáo (đang phát triển)</li>}
+              {isAdmin && <li><Link to="/admin" className="text-primary hover:underline">→ Quản trị hệ thống (phân quyền, lái xe, người dùng)</Link></li>}
             </ul>
             <Link to="/" className="text-primary hover:underline">← Về trang đặt xe</Link>
           </CardContent>
