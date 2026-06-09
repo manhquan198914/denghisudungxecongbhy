@@ -86,7 +86,7 @@ function SettingsPage() {
           <TabsTrigger value="email">Email thông báo</TabsTrigger>
           <TabsTrigger value="calendar">Google Calendar</TabsTrigger>
           <TabsTrigger value="rules">Quy tắc đặt xe</TabsTrigger>
-          <TabsTrigger value="db">Database & Backup</TabsTrigger>
+          {isAdmin && <TabsTrigger value="db">Database & Backup</TabsTrigger>}
           <TabsTrigger value="security">Bảo mật & phân quyền</TabsTrigger>
           <TabsTrigger value="document">Tài liệu</TabsTrigger>
         </TabsList>
