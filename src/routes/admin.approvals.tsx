@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { STATUS_LABEL, STATUS_COLOR, formatDateTime } from "@/lib/booking-constants";
-import { CheckCircle2, XCircle, Eye, Flag, Clock } from "lucide-react";
+import { CheckCircle2, XCircle, Eye, Flag, Clock, FileText } from "lucide-react";
 
 export const Route = createFileRoute("/admin/approvals")({
   head: () => ({ meta: [{ title: "Phê duyệt yêu cầu - VietinBank BHY" }] }),
@@ -126,6 +126,9 @@ function BookingList({ status }: { status: StatusTab }) {
                 <Button size="sm" variant="outline" onClick={() => setViewing(b)}>
                   <Eye className="mr-1 h-4 w-4" /> Chi tiết
                 </Button>
+                <Link to="/document/$code" params={{ code: b.request_code ?? b.tracking_code }} target="_blank">
+                  <Button size="sm" variant="outline"><FileText className="mr-1 h-4 w-4" /> Giấy đề nghị</Button>
+                </Link>
                 {status === "pending" && (
                   <>
                     <Button size="sm" onClick={() => setSelected(b)}>

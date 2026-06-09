@@ -19,6 +19,7 @@ import { Route as TraCuuIndexRouteImport } from './routes/tra-cuu.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TraCuuCodeRouteImport } from './routes/tra-cuu.$code'
 import { Route as DriverScheduleRouteImport } from './routes/driver.schedule'
+import { Route as DocumentCodeRouteImport } from './routes/document.$code'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
@@ -80,6 +81,11 @@ const TraCuuCodeRoute = TraCuuCodeRouteImport.update({
 const DriverScheduleRoute = DriverScheduleRouteImport.update({
   id: '/driver/schedule',
   path: '/driver/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocumentCodeRoute = DocumentCodeRouteImport.update({
+  id: '/document/$code',
+  path: '/document/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminVehiclesRoute = AdminVehiclesRouteImport.update({
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
+  '/document/$code': typeof DocumentCodeRoute
   '/driver/schedule': typeof DriverScheduleRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/admin/': typeof AdminIndexRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
+  '/document/$code': typeof DocumentCodeRoute
   '/driver/schedule': typeof DriverScheduleRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/admin': typeof AdminIndexRoute
@@ -210,6 +218,7 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
+  '/document/$code': typeof DocumentCodeRoute
   '/driver/schedule': typeof DriverScheduleRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/admin/': typeof AdminIndexRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/admin/vehicles'
+    | '/document/$code'
     | '/driver/schedule'
     | '/tra-cuu/$code'
     | '/admin/'
@@ -259,6 +269,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/admin/vehicles'
+    | '/document/$code'
     | '/driver/schedule'
     | '/tra-cuu/$code'
     | '/admin'
@@ -283,6 +294,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/admin/vehicles'
+    | '/document/$code'
     | '/driver/schedule'
     | '/tra-cuu/$code'
     | '/admin/'
@@ -296,6 +308,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ChangePasswordRoute: typeof ChangePasswordRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  DocumentCodeRoute: typeof DocumentCodeRoute
   DriverScheduleRoute: typeof DriverScheduleRoute
   TraCuuCodeRoute: typeof TraCuuCodeRoute
   TraCuuIndexRoute: typeof TraCuuIndexRoute
@@ -371,6 +384,13 @@ declare module '@tanstack/react-router' {
       path: '/driver/schedule'
       fullPath: '/driver/schedule'
       preLoaderRoute: typeof DriverScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/document/$code': {
+      id: '/document/$code'
+      path: '/document/$code'
+      fullPath: '/document/$code'
+      preLoaderRoute: typeof DocumentCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/vehicles': {
@@ -501,6 +521,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ChangePasswordRoute: ChangePasswordRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  DocumentCodeRoute: DocumentCodeRoute,
   DriverScheduleRoute: DriverScheduleRoute,
   TraCuuCodeRoute: TraCuuCodeRoute,
   TraCuuIndexRoute: TraCuuIndexRoute,
@@ -508,13 +529,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

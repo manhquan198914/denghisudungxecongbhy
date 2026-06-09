@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -11,9 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createBookingRequest } from "@/lib/bookings.functions";
+import { createBookingRequest, listActiveVehiclesPublic } from "@/lib/bookings.functions";
 import { listActiveDepartments } from "@/lib/departments.functions";
-import { Car, CheckCircle2, Copy, Loader2 } from "lucide-react";
+import { Car, CheckCircle2, Copy, Loader2, Plus, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -25,10 +25,20 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
+const passengerSchema = z.object({
+  full_name: z.string().trim().max(100).optional().or(z.literal("")),
+  position: z.string().trim().max(100).optional().or(z.literal("")),
+  phone: z.string().trim().max(30).optional().or(z.literal("")),
+});
+
 const schema = z.object({
   requester_name: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự").max(100),
   requester_phone: z.string().trim().regex(/^[0-9+\s().-]{8,20}$/, "Số điện thoại không hợp lệ"),
   department: z.string().min(1, "Chọn phòng ban"),
+  department_id: z.string().uuid().optional(),
+  position: z.string().trim().max(100).optional().or(z.literal("")),
+  trip_scope: z.enum(["in_province", "out_province"], { required_error: "Chọn loại chuyến đi" }),
+  requested_vehicle_id: z.string().uuid().optional().or(z.literal("")),
   start_time: z.string().min(1, "Chọn ngày giờ đi"),
   end_time: z.string().min(1, "Chọn ngày giờ về"),
   pickup_location: z.string().trim().min(1, "Nhập điểm đón").max(255),
@@ -36,36 +46,83 @@ const schema = z.object({
   purpose: z.string().trim().min(1, "Nhập mục đích").max(500),
   passengers: z.coerce.number().int().min(1, "Tối thiểu 1 người").max(60),
   notes: z.string().max(1000).optional(),
+  passenger_list: z.array(passengerSchema).optional(),
 });
 type FormData = z.infer<typeof schema>;
 
 type Dept = { id: string; code: string | null; name: string };
+type Vehicle = { id: string; name: string; plate_number: string | null; seats: number };
+
+const seatLabel = (n: number) => String(n).padStart(2, "0") + " chỗ";
 
 function HomePage() {
   const submit = useServerFn(createBookingRequest);
   const fetchDepts = useServerFn(listActiveDepartments);
+  const fetchVehicles = useServerFn(listActiveVehiclesPublic);
   const [submitted, setSubmitted] = useState<{ code: string } | null>(null);
   const [depts, setDepts] = useState<Dept[] | null>(null);
+  const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
   const [deptsLoading, setDeptsLoading] = useState(true);
+
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { passengers: 1 },
+    defaultValues: {
+      passengers: 1,
+      passenger_list: [
+        { full_name: "", position: "", phone: "" },
+        { full_name: "", position: "", phone: "" },
+        { full_name: "", position: "", phone: "" },
+      ],
+    },
   });
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: "passenger_list" });
 
   useEffect(() => {
     let mounted = true;
-    fetchDepts()
-      .then((rows) => { if (mounted) setDepts(rows as Dept[]); })
-      .catch(() => { if (mounted) setDepts([]); })
-      .finally(() => { if (mounted) setDeptsLoading(false); });
+    Promise.all([fetchDepts(), fetchVehicles()])
+      .then(([d, v]) => {
+        if (!mounted) return;
+        setDepts(d as Dept[]);
+        setVehicles(v as Vehicle[]);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setDepts([]);
+        setVehicles([]);
+      })
+      .finally(() => mounted && setDeptsLoading(false));
     return () => { mounted = false; };
-  }, [fetchDepts]);
+  }, [fetchDepts, fetchVehicles]);
 
   const onSubmit = async (values: FormData) => {
     try {
-      const res = await submit({ data: { ...values, notes: values.notes ?? null } });
+      const selectedDept = depts?.find((d) => d.name === values.department);
+      const cleanPassengers = (values.passenger_list ?? [])
+        .map((p) => ({
+          full_name: (p.full_name ?? "").trim(),
+          position: (p.position ?? "").trim() || null,
+          phone: (p.phone ?? "").trim() || null,
+        }))
+        .filter((p) => p.full_name.length > 0);
+      const res = await submit({
+        data: {
+          ...values,
+          department_id: selectedDept?.id,
+          position: values.position?.trim() || null,
+          requested_vehicle_id: values.requested_vehicle_id || null,
+          notes: values.notes ?? null,
+          passenger_list: cleanPassengers,
+        },
+      });
       setSubmitted({ code: res.tracking_code });
-      form.reset({ passengers: 1 });
+      form.reset({
+        passengers: 1,
+        passenger_list: [
+          { full_name: "", position: "", phone: "" },
+          { full_name: "", position: "", phone: "" },
+          { full_name: "", position: "", phone: "" },
+        ],
+      });
       toast.success("Yêu cầu đã được gửi");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Lỗi gửi yêu cầu");
@@ -74,7 +131,6 @@ function HomePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="bg-sidebar text-sidebar-foreground">
         <div className="container mx-auto flex items-center justify-between px-4 py-4">
           <div className="flex items-center gap-3">
@@ -87,14 +143,8 @@ function HomePage() {
             </div>
           </div>
           <nav className="flex items-center gap-2">
-            <Link to="/tra-cuu" className="text-sm hover:underline">
-              Tra cứu yêu cầu
-            </Link>
-            <Link to="/auth">
-              <Button variant="secondary" size="sm">
-                Đăng nhập
-              </Button>
-            </Link>
+            <Link to="/tra-cuu" className="text-sm hover:underline">Tra cứu yêu cầu</Link>
+            <Link to="/auth"><Button variant="secondary" size="sm">Đăng nhập</Button></Link>
           </nav>
         </div>
       </header>
@@ -112,27 +162,18 @@ function HomePage() {
                 <code className="rounded-md bg-secondary px-4 py-2 font-mono text-2xl font-bold tracking-wider">
                   {submitted.code}
                 </code>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => {
-                    navigator.clipboard.writeText(submitted.code);
-                    toast.success("Đã sao chép");
-                  }}
-                >
+                <Button variant="outline" size="icon" onClick={() => { navigator.clipboard.writeText(submitted.code); toast.success("Đã sao chép"); }}>
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Vui lòng lưu lại mã này để theo dõi trạng thái duyệt yêu cầu.
-              </p>
               <div className="flex justify-center gap-2 pt-2">
                 <Link to="/tra-cuu/$code" params={{ code: submitted.code }}>
                   <Button variant="default">Theo dõi yêu cầu</Button>
                 </Link>
-                <Button variant="outline" onClick={() => setSubmitted(null)}>
-                  Đặt thêm
-                </Button>
+                <Link to="/document/$code" params={{ code: submitted.code }}>
+                  <Button variant="outline">Xem giấy đề nghị</Button>
+                </Link>
+                <Button variant="outline" onClick={() => setSubmitted(null)}>Đặt thêm</Button>
               </div>
             </CardContent>
           </Card>
@@ -141,7 +182,7 @@ function HomePage() {
             <CardHeader>
               <CardTitle className="text-2xl">Yêu cầu đặt xe công vụ</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Vui lòng điền đầy đủ thông tin. Yêu cầu sẽ được TP Tổ chức Tổng hợp duyệt và phân xe.
+                Vui lòng điền đầy đủ thông tin. Yêu cầu sẽ được phê duyệt và phân xe.
               </p>
             </CardHeader>
             <CardContent>
@@ -156,7 +197,7 @@ function HomePage() {
                   <Input {...form.register("requester_phone")} placeholder="0912xxxxxx" />
                   <p className="mt-1 text-xs text-destructive">{form.formState.errors.requester_phone?.message}</p>
                 </div>
-                <div className="md:col-span-2">
+                <div>
                   <Label>Phòng ban *</Label>
                   <Select
                     value={form.watch("department")}
@@ -176,14 +217,58 @@ function HomePage() {
                     </SelectTrigger>
                     <SelectContent>
                       {(depts ?? []).map((d) => (
-                        <SelectItem key={d.id} value={d.name}>
-                          {d.name}
-                        </SelectItem>
+                        <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <p className="mt-1 text-xs text-destructive">{form.formState.errors.department?.message}</p>
                 </div>
+                <div>
+                  <Label>Chức vụ</Label>
+                  <Input {...form.register("position")} placeholder="VD: Trưởng phòng" />
+                </div>
+
+                <div>
+                  <Label>Loại chuyến đi *</Label>
+                  <Select
+                    value={form.watch("trip_scope")}
+                    onValueChange={(v) => form.setValue("trip_scope", v as "in_province" | "out_province", { shouldValidate: true })}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Chọn loại chuyến đi" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="in_province">Trong tỉnh</SelectItem>
+                      <SelectItem value="out_province">Ngoại tỉnh</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="mt-1 text-xs text-destructive">{form.formState.errors.trip_scope?.message}</p>
+                </div>
+
+                <div>
+                  <Label>Xe đề xuất</Label>
+                  <Select
+                    value={form.watch("requested_vehicle_id") || ""}
+                    onValueChange={(v) => form.setValue("requested_vehicle_id", v)}
+                    disabled={!vehicles}
+                  >
+                    <SelectTrigger>
+                      {!vehicles ? (
+                        <span className="inline-flex items-center gap-2 text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin" /> Đang tải xe...
+                        </span>
+                      ) : (
+                        <SelectValue placeholder="(Tuỳ chọn) — phân xe sẽ do người duyệt quyết định" />
+                      )}
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(vehicles ?? []).map((v) => (
+                        <SelectItem key={v.id} value={v.id}>
+                          {seatLabel(v.seats)} - {v.name}{v.plate_number ? ` - ${v.plate_number}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 <div>
                   <Label>Ngày giờ đi *</Label>
                   <Input type="datetime-local" {...form.register("start_time")} />
@@ -214,6 +299,36 @@ function HomePage() {
                   <Input type="number" min={1} {...form.register("passengers")} />
                   <p className="mt-1 text-xs text-destructive">{form.formState.errors.passengers?.message}</p>
                 </div>
+
+                <div className="md:col-span-2 border-t pt-4">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-base">Danh sách người sử dụng xe</Label>
+                    <Button type="button" size="sm" variant="outline" onClick={() => append({ full_name: "", position: "", phone: "" })}>
+                      <Plus className="mr-1 h-4 w-4" /> Thêm người
+                    </Button>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {fields.map((f, idx) => (
+                      <div key={f.id} className="grid grid-cols-12 gap-2 items-start">
+                        <div className="col-span-12 sm:col-span-5">
+                          <Input placeholder={`Họ tên (người ${idx + 1})`} {...form.register(`passenger_list.${idx}.full_name`)} />
+                        </div>
+                        <div className="col-span-7 sm:col-span-3">
+                          <Input placeholder="Chức vụ" {...form.register(`passenger_list.${idx}.position`)} />
+                        </div>
+                        <div className="col-span-4 sm:col-span-3">
+                          <Input placeholder="Điện thoại" {...form.register(`passenger_list.${idx}.phone`)} />
+                        </div>
+                        <div className="col-span-1 sm:col-span-1 flex justify-end">
+                          <Button type="button" size="icon" variant="ghost" onClick={() => remove(idx)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="md:col-span-2">
                   <Label>Ghi chú</Label>
                   <Textarea rows={3} {...form.register("notes")} placeholder="Thông tin bổ sung..." />

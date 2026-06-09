@@ -2,11 +2,21 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+const PassengerInput = z.object({
+  full_name: z.string().trim().min(1).max(100),
+  position: z.string().trim().max(100).optional().nullable(),
+  phone: z.string().trim().max(30).optional().nullable(),
+});
+
 const BookingInput = z.object({
   requester_name: z.string().trim().min(2).max(100),
   requester_phone: z.string().trim().regex(/^[0-9+\s().-]{8,20}$/),
   requester_email: z.string().trim().email().max(150).optional().nullable(),
   department: z.string().trim().min(1).max(100),
+  department_id: z.string().uuid().optional().nullable(),
+  position: z.string().trim().max(100).optional().nullable(),
+  trip_scope: z.enum(["in_province", "out_province"]).optional().nullable(),
+  requested_vehicle_id: z.string().uuid().optional().nullable(),
   start_time: z.string().min(1),
   end_time: z.string().min(1),
   pickup_location: z.string().trim().min(1).max(255),
@@ -14,6 +24,7 @@ const BookingInput = z.object({
   purpose: z.string().trim().min(1).max(500),
   passengers: z.number().int().min(1).max(60),
   notes: z.string().max(1000).optional().nullable(),
+  passenger_list: z.array(PassengerInput).max(60).optional().default([]),
 });
 
 async function nextRequestCode() {
@@ -65,19 +76,30 @@ export const createBookingRequest = createServerFn({ method: "POST" })
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const request_code = await nextRequestCode();
+    const { passenger_list, ...bookingFields } = data;
     const { data: row, error } = await supabaseAdmin
       .from("booking_requests")
-      .insert({ ...data, status: "pending", request_code })
+      .insert({ ...bookingFields, status: "pending", request_code })
       .select("id, tracking_code, request_code")
       .single();
     if (error) throw new Error(error.message);
+    if (passenger_list && passenger_list.length > 0) {
+      await supabaseAdmin.from("trip_passengers").insert(
+        passenger_list.map((p, i) => ({
+          booking_id: row.id,
+          full_name: p.full_name,
+          position: p.position ?? null,
+          phone: p.phone ?? null,
+          sort_order: i,
+        })),
+      );
+    }
     await writeAudit({
       userEmail: data.requester_email ?? null,
       action: "create_booking",
       entity_id: row.id,
-      new_value: { request_code: row.request_code, ...data },
+      new_value: { request_code: row.request_code, ...bookingFields },
     });
-    // Email log placeholder (real SMTP wired in later phase)
     await supabaseAdmin.from("email_logs").insert({
       to_email: "approver@vietinbank.local",
       subject: `[Đặt xe] Yêu cầu mới ${row.request_code ?? row.tracking_code}`,
@@ -95,7 +117,7 @@ export const lookupBooking = createServerFn({ method: "GET" })
     const code = data.code.toUpperCase();
     const { data: row, error } = await supabaseAdmin
       .from("booking_requests")
-      .select("*, vehicles(name, plate_number), drivers(full_name, phone)")
+      .select("*, vehicles!booking_requests_vehicle_id_fkey(name, plate_number), drivers(full_name, phone)")
       .or(`tracking_code.eq.${code},request_code.eq.${code}`)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -128,7 +150,7 @@ export const listBookings = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("booking_requests")
-      .select("*, vehicles(name, plate_number), drivers(full_name, phone)")
+      .select("*, vehicles!booking_requests_vehicle_id_fkey(name, plate_number), drivers(full_name, phone)")
       .order("created_at", { ascending: false })
       .limit(300);
     if (data.status && data.status !== "all") q = q.eq("status", data.status);
@@ -334,7 +356,7 @@ export const listDriverBookings = createServerFn({ method: "GET" })
 
     const { data: bookings, error } = await supabaseAdmin
       .from("booking_requests")
-      .select("id, request_code, tracking_code, requester_name, department, purpose, pickup_location, destination, start_time, end_time, status, vehicles(name, plate_number)")
+      .select("id, request_code, tracking_code, requester_name, department, purpose, pickup_location, destination, start_time, end_time, status, vehicles!booking_requests_vehicle_id_fkey(name, plate_number)")
       .eq("driver_id", driver.id)
       .order("start_time", { ascending: true })
       .limit(500);
@@ -356,4 +378,63 @@ export const listResourcesForApproval = createServerFn({ method: "GET" })
       vehicles: vRes.data ?? [],
       drivers: dRes.data ?? [],
     };
+  });
+
+// Public: list active vehicles for booking form dropdown
+export const listActiveVehiclesPublic = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("vehicles")
+    .select("id, name, plate_number, seats, vehicle_type, status")
+    .eq("active", true)
+    .in("status", ["available", "busy"])
+    .order("seats", { ascending: true })
+    .order("name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+});
+
+// Public: get booking + passengers + department + vehicle/driver for document
+export const getBookingDocument = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32) }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const code = data.code.toUpperCase();
+    const { data: booking, error } = await supabaseAdmin
+      .from("booking_requests")
+      .select(
+        "*, vehicle:vehicles!booking_requests_vehicle_id_fkey(id, name, plate_number, seats, vehicle_type), requested_vehicle:vehicles!booking_requests_requested_vehicle_id_fkey(id, name, plate_number, seats, vehicle_type), drivers(full_name, phone), departments(id, name, code)"
+      )
+      .or(`tracking_code.eq.${code},request_code.eq.${code}`)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!booking) return null;
+    const { data: passengers } = await supabaseAdmin
+      .from("trip_passengers")
+      .select("full_name, position, phone, sort_order")
+      .eq("booking_id", booking.id)
+      .order("sort_order", { ascending: true });
+    return { booking, passengers: passengers ?? [] };
+  });
+
+export const logDocumentAction = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      booking_id: z.string().uuid(),
+      action: z.enum([
+        "view_vehicle_request_document",
+        "print_vehicle_request_document",
+        "download_vehicle_request_word",
+        "download_vehicle_request_pdf",
+      ]),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("audit_logs").insert({
+      action: data.action,
+      entity_type: "booking",
+      entity_id: data.booking_id,
+    });
+    return { ok: true };
   });
