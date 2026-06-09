@@ -46,18 +46,48 @@ export const PENDING_L2_STATUSES = ["pending_level_2"] as const;
 export const APPROVED_STATUSES = ["approved", "approved_final", "assigned", "in_progress"] as const;
 export const REJECTED_STATUSES = ["rejected", "rejected_level_1", "rejected_level_2"] as const;
 
+const VN_TZ = "Asia/Ho_Chi_Minh";
+
+/**
+ * Format a datetime in Vietnam timezone as "HH:mm DD/MM/YYYY".
+ * Always uses Asia/Ho_Chi_Minh regardless of server/browser locale.
+ */
 export function formatDateTime(d: string | Date) {
   const date = typeof d === "string" ? new Date(d) : d;
   return date.toLocaleString("vi-VN", {
+    timeZone: VN_TZ,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   });
 }
 
 export function formatDate(d: string | Date) {
   const date = typeof d === "string" ? new Date(d) : d;
-  return date.toLocaleDateString("vi-VN");
+  return date.toLocaleDateString("vi-VN", { timeZone: VN_TZ });
+}
+
+/**
+ * Canonical Vietnam datetime formatter for official documents.
+ * Output: "HH:mm ngày DD/MM/YYYY" (e.g. "15:01 ngày 09/06/2026").
+ */
+export function formatVietnamDateTime(d: string | Date | null | undefined) {
+  if (!d) return "........................";
+  const date = typeof d === "string" ? new Date(d) : d;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: VN_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour12: false,
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  let hh = get("hour");
+  if (hh === "24") hh = "00";
+  return `${hh}:${get("minute")} ngày ${get("day")}/${get("month")}/${get("year")}`;
 }
