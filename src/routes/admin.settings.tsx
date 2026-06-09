@@ -284,10 +284,12 @@ function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* DATABASE */}
-        <TabsContent value="db">
-          <DbTab fetchStats={fetchStats} exportCsv={exportCsv} exportSnap={exportSnap} />
-        </TabsContent>
+        {/* DATABASE — admin only */}
+        {isAdmin && (
+          <TabsContent value="db">
+            <DbTab fetchStats={fetchStats} exportCsv={exportCsv} exportSnap={exportSnap} />
+          </TabsContent>
+        )}
 
         {/* SECURITY */}
         <TabsContent value="security">
