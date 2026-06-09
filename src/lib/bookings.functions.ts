@@ -535,7 +535,14 @@ export const getBookingDocument = createServerFn({ method: "GET" })
       .select("full_name, position, phone, sort_order")
       .eq("booking_id", booking.id)
       .order("sort_order", { ascending: true });
-    return { booking, passengers: passengers ?? [] };
+    const { data: docSetting } = await supabaseAdmin
+      .from("app_settings")
+      .select("value")
+      .eq("key", "document")
+      .maybeSingle();
+    const docCfg = (docSetting?.value as { show_department_manager_signature?: boolean } | null) ?? null;
+    const showDeptMgr = docCfg?.show_department_manager_signature ?? true;
+    return { booking, passengers: passengers ?? [], showDeptMgr };
   });
 
 export const logDocumentAction = createServerFn({ method: "POST" })

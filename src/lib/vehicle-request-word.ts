@@ -37,8 +37,10 @@ export async function generateWord(args: {
   deptName: string;
   approver: FinalApprover;
   scopeLabel: string;
+  showDeptMgr?: boolean;
 }) {
   const { booking, passengers, vehicle, deptName, approver, scopeLabel } = args;
+  const showDeptMgr = args.showDeptMgr ?? true;
   const today = new Date();
   const dateLine = `Hưng Yên, ngày ${String(today.getDate()).padStart(2, "0")} tháng ${String(today.getMonth() + 1).padStart(2, "0")} năm ${today.getFullYear()}`;
 
@@ -80,29 +82,37 @@ export async function generateWord(args: {
     ],
   });
 
+  // Tall blank lines to leave room for physical signatures
+  const blanks = (n: number) => Array.from({ length: n }, () => p(""));
+
+  const deptMgrCell = new TableCell({ width: { size: 3000, type: WidthType.DXA }, borders: noBorder, children: [
+    p("XÁC NHẬN TRƯỞNG", { bold: true, align: AlignmentType.CENTER }),
+    p("PHÒNG/BAN QUẢN LÝ", { bold: true, align: AlignmentType.CENTER }),
+    p("(Ký, ghi rõ họ tên)", { italic: true, align: AlignmentType.CENTER }),
+    ...blanks(8),
+  ]});
+
+  const requesterCell = new TableCell({ width: { size: 3000, type: WidthType.DXA }, borders: noBorder, children: [
+    p("NGƯỜI ĐỀ NGHỊ", { bold: true, align: AlignmentType.CENTER }),
+    p("(Ký, ghi rõ họ tên)", { italic: true, align: AlignmentType.CENTER }),
+    ...blanks(8),
+    p(booking.requester_name ?? DOC_DOTS, { bold: true, align: AlignmentType.CENTER }),
+  ]});
+
+  const approverCell = new TableCell({ width: { size: 3000, type: WidthType.DXA }, borders: noBorder, children: [
+    p("LÃNH ĐẠO PHÊ DUYỆT", { bold: true, align: AlignmentType.CENTER }),
+    p("(Ký, ghi rõ họ tên)", { italic: true, align: AlignmentType.CENTER }),
+    ...blanks(8),
+    p(approver.name, { bold: true, align: AlignmentType.CENTER }),
+  ]});
+
+  const signCols = showDeptMgr ? [3000, 3000, 3000] : [4500, 4500];
+  const signCells = showDeptMgr ? [deptMgrCell, requesterCell, approverCell] : [requesterCell, approverCell];
   const signTable = new Table({
     width: { size: 9000, type: WidthType.DXA },
-    columnWidths: [3000, 3000, 3000],
+    columnWidths: signCols,
     borders: { top: noBorder.top, bottom: noBorder.bottom, left: noBorder.left, right: noBorder.right, insideHorizontal: noBorder.top, insideVertical: noBorder.left },
-    rows: [new TableRow({ children: [
-      new TableCell({ width: { size: 3000, type: WidthType.DXA }, borders: noBorder, children: [
-        p("XÁC NHẬN TRƯỞNG", { bold: true, align: AlignmentType.CENTER }),
-        p("PHÒNG/BAN QUẢN LÝ", { bold: true, align: AlignmentType.CENTER }),
-        p(""), p(""), p(""), p(""),
-        p("(Ký, ghi rõ họ tên)", { italic: true, align: AlignmentType.CENTER }),
-      ]}),
-      new TableCell({ width: { size: 3000, type: WidthType.DXA }, borders: noBorder, children: [
-        p("NGƯỜI ĐỀ NGHỊ", { bold: true, align: AlignmentType.CENTER }),
-        p(""), p(""), p(""), p(""),
-        p(booking.requester_name ?? DOC_DOTS, { bold: true, align: AlignmentType.CENTER }),
-      ]}),
-      new TableCell({ width: { size: 3000, type: WidthType.DXA }, borders: noBorder, children: [
-        p("LÃNH ĐẠO PHÊ DUYỆT", { bold: true, align: AlignmentType.CENTER }),
-        p(`(${approver.title})`, { italic: true, align: AlignmentType.CENTER, size: 22 }),
-        p(""), p(""), p(""),
-        p(approver.name, { bold: true, align: AlignmentType.CENTER }),
-      ]}),
-    ]})],
+    rows: [new TableRow({ children: signCells })],
   });
 
   const doc = new Document({

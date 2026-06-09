@@ -33,6 +33,7 @@ function DocumentPage() {
   const passengers = (data?.passengers ?? []) as Array<{
     full_name: string; position: string | null; phone: string | null;
   }>;
+  const showDeptMgr = (data as { showDeptMgr?: boolean } | undefined)?.showDeptMgr ?? true;
 
   useEffect(() => {
     if (booking?.id) {
@@ -77,6 +78,7 @@ function DocumentPage() {
         deptName,
         approver,
         scopeLabel: tripScopeLabel(scope),
+        showDeptMgr,
       });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Lỗi xuất Word");
@@ -174,24 +176,27 @@ function DocumentPage() {
           Hưng Yên, ngày {String(today.getDate()).padStart(2, "0")} tháng {String(today.getMonth() + 1).padStart(2, "0")} năm {today.getFullYear()}
         </p>
 
-        <table className="mt-4 w-full doc-sign">
+        <table className="mt-6 w-full doc-sign">
           <tbody>
             <tr>
-              <td className="text-center align-top w-1/3">
-                <div className="font-bold uppercase">Xác nhận Trưởng</div>
-                <div className="font-bold uppercase">Phòng/Ban quản lý</div>
-                <div className="h-24" />
-                <div className="italic">(Ký, ghi rõ họ tên)</div>
-              </td>
-              <td className="text-center align-top w-1/3">
+              {showDeptMgr && (
+                <td className="text-center align-top">
+                  <div className="font-bold uppercase">Xác nhận Trưởng</div>
+                  <div className="font-bold uppercase">Phòng/Ban quản lý</div>
+                  <div className="italic mt-1">(Ký, ghi rõ họ tên)</div>
+                  <div className="h-40" />
+                </td>
+              )}
+              <td className="text-center align-top">
                 <div className="font-bold uppercase">Người đề nghị</div>
-                <div className="h-24" />
+                <div className="italic mt-1">(Ký, ghi rõ họ tên)</div>
+                <div className="h-40" />
                 <div className="font-bold">{booking.requester_name ?? DOC_DOTS}</div>
               </td>
-              <td className="text-center align-top w-1/3">
+              <td className="text-center align-top">
                 <div className="font-bold uppercase">Lãnh đạo phê duyệt</div>
-                <div className="text-xs italic">({approver.title})</div>
-                <div className="h-24" />
+                <div className="italic mt-1">(Ký, ghi rõ họ tên)</div>
+                <div className="h-40" />
                 <div className="font-bold">{approver.name}</div>
               </td>
             </tr>
