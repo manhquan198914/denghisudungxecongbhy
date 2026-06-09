@@ -190,7 +190,7 @@ export const listBookings = createServerFn({ method: "GET" })
     else if (data.status === "completed") statusList = ["completed"];
     else if (data.status === "cancelled") statusList = ["cancelled"];
 
-    if (statusList) q = q.in("status", statusList);
+    if (statusList) q = q.in("status", statusList as never[]);
     if (data.from) q = q.gte("start_time", data.from);
     if (data.to) q = q.lte("start_time", data.to);
     if (data.search) q = q.or(
@@ -217,7 +217,7 @@ async function checkConflict(opts: {
     let q = supabaseAdmin
       .from("booking_requests")
       .select("id, request_code, tracking_code, start_time, end_time")
-      .eq("status", "approved")
+      .in("status", ["approved", "approved_final", "assigned", "in_progress"] as never[])
       .lt("start_time", opts.end_time)
       .gt("end_time", opts.start_time);
     if (kind === "vehicle") q = q.eq("vehicle_id", id);
@@ -235,48 +235,133 @@ async function checkConflict(opts: {
   return messages;
 }
 
-const ApproveInput = z.object({
+// ============= 2-LEVEL APPROVAL =============
+
+const ApproveL1Input = z.object({
+  id: z.string().uuid(),
+  vehicle_id: z.string().uuid().optional().nullable(),
+  driver_id: z.string().uuid().optional().nullable(),
+  note: z.string().trim().max(500).optional().nullable(),
+});
+
+export const approveBookingLevel1 = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => ApproveL1Input.parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = await getApproverContext(context.userId);
+    if (!ctx.isL1) throw new Error("Bạn không có quyền duyệt cấp 1");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking, error: bErr } = await supabaseAdmin
+      .from("booking_requests").select("*").eq("id", data.id).single();
+    if (bErr || !booking) throw new Error("Không tìm thấy yêu cầu");
+    if (!["pending", "pending_level_1"].includes(booking.status as string)) {
+      throw new Error("Yêu cầu này không ở trạng thái chờ duyệt cấp 1");
+    }
+    const update: Record<string, unknown> = {
+      status: "pending_level_2",
+      level_1_approved_by: context.userId,
+      level_1_approved_at: new Date().toISOString(),
+      level_1_note: data.note ?? null,
+    };
+    if (data.vehicle_id) update.vehicle_id = data.vehicle_id;
+    if (data.driver_id) update.driver_id = data.driver_id;
+    const { error } = await supabaseAdmin
+      .from("booking_requests").update(update as never).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await writeAudit({
+      userId: context.userId, action: "approve_level_1",
+      entity_id: data.id, new_value: { note: data.note ?? null },
+    });
+    return { ok: true };
+  });
+
+const RejectL1Input = z.object({
+  id: z.string().uuid(),
+  reason: z.string().trim().min(2).max(500),
+});
+
+export const rejectBookingLevel1 = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => RejectL1Input.parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = await getApproverContext(context.userId);
+    if (!ctx.isL1) throw new Error("Bạn không có quyền duyệt cấp 1");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("booking_requests").select("status").eq("id", data.id).single();
+    if (!booking) throw new Error("Không tìm thấy yêu cầu");
+    if (!["pending", "pending_level_1"].includes(booking.status as string)) {
+      throw new Error("Chỉ có thể từ chối yêu cầu đang chờ duyệt cấp 1");
+    }
+    const { error } = await supabaseAdmin
+      .from("booking_requests")
+      .update({
+        status: "rejected_level_1",
+        reject_reason: data.reason,
+        level_1_reject_reason: data.reason,
+        level_1_rejected_by: context.userId,
+        level_1_rejected_at: new Date().toISOString(),
+        rejected_by: context.userId,
+        rejected_at: new Date().toISOString(),
+      } as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await writeAudit({
+      userId: context.userId, action: "reject_level_1",
+      entity_id: data.id, new_value: { reason: data.reason },
+    });
+    return { ok: true };
+  });
+
+const ApproveL2Input = z.object({
   id: z.string().uuid(),
   vehicle_id: z.string().uuid(),
   driver_id: z.string().uuid(),
+  note: z.string().trim().max(500).optional().nullable(),
 });
 
-export const approveBooking = createServerFn({ method: "POST" })
+export const approveBookingLevel2 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => ApproveInput.parse(d))
+  .inputValidator((d: unknown) => ApproveL2Input.parse(d))
   .handler(async ({ data, context }) => {
-    await assertApprover(context.userId);
+    const ctx = await getApproverContext(context.userId);
+    if (!ctx.isL2) throw new Error("Bạn không có quyền duyệt cấp 2");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: booking, error: bErr } = await supabaseAdmin
-      .from("booking_requests")
-      .select("*")
-      .eq("id", data.id)
-      .single();
+      .from("booking_requests").select("*").eq("id", data.id).single();
     if (bErr || !booking) throw new Error("Không tìm thấy yêu cầu");
-    if (booking.status !== "pending") throw new Error("Yêu cầu này không ở trạng thái chờ duyệt");
-
+    // Accept legacy "pending" too (admin can finalize older pending bookings directly)
+    if (!["pending", "pending_level_2"].includes(booking.status as string)) {
+      throw new Error("Yêu cầu này không ở trạng thái chờ lãnh đạo phê duyệt");
+    }
     const conflicts = await checkConflict({
-      vehicle_id: data.vehicle_id,
-      driver_id: data.driver_id,
-      start_time: booking.start_time,
-      end_time: booking.end_time,
-      exclude_id: data.id,
+      vehicle_id: data.vehicle_id, driver_id: data.driver_id,
+      start_time: booking.start_time, end_time: booking.end_time, exclude_id: data.id,
     });
     if (conflicts.length) throw new Error(conflicts.join(" • "));
+
+    // Determine final approver based on trip_scope
+    const isOut = (booking.trip_scope as string | null) === "out_province";
+    const finalName = isOut ? "Trần Đức Anh" : "Nguyễn Đức Thái Hoàng";
+    const finalTitle = isOut ? "Giám Đốc Chi nhánh" : "Phó Giám Đốc";
 
     const { error } = await supabaseAdmin
       .from("booking_requests")
       .update({
-        status: "approved",
+        status: "approved_final",
         vehicle_id: data.vehicle_id,
         driver_id: data.driver_id,
         approved_by: context.userId,
         approved_at: new Date().toISOString(),
-      })
+        level_2_approved_by: context.userId,
+        level_2_approved_at: new Date().toISOString(),
+        level_2_note: data.note ?? null,
+        final_approver_name: finalName,
+        final_approver_title: finalTitle,
+      } as never)
       .eq("id", data.id);
     if (error) throw new Error(error.message);
 
-    // Create local calendar event
     const title = `[${booking.request_code ?? booking.tracking_code}] ${booking.requester_name} · ${booking.department}`;
     const { error: calErr } = await supabaseAdmin
       .from("booking_calendar_events")
@@ -296,58 +381,57 @@ export const approveBooking = createServerFn({ method: "POST" })
     if (calErr) throw new Error("Đã duyệt nhưng tạo lịch thất bại: " + calErr.message);
 
     await writeAudit({
-      userId: context.userId,
-      action: "approve_booking",
+      userId: context.userId, action: "final_approval_completed",
       entity_id: data.id,
-      new_value: { vehicle_id: data.vehicle_id, driver_id: data.driver_id },
+      new_value: { vehicle_id: data.vehicle_id, driver_id: data.driver_id, final_approver_name: finalName },
     });
     await supabaseAdmin.from("email_logs").insert({
       to_email: booking.requester_email ?? "requester@unknown",
-      subject: `[Đặt xe] Yêu cầu ${booking.request_code ?? booking.tracking_code} đã được duyệt`,
-      body: `Yêu cầu của bạn đã được duyệt. Mã: ${booking.request_code ?? booking.tracking_code}`,
+      subject: `[Đặt xe] Yêu cầu ${booking.request_code ?? booking.tracking_code} đã được phê duyệt`,
+      body: `Yêu cầu của bạn đã được lãnh đạo phê duyệt. Mã: ${booking.request_code ?? booking.tracking_code}`,
       status: "queued",
       related_booking_id: data.id,
     });
     return { ok: true };
   });
 
-
-const RejectInput = z.object({
-  id: z.string().uuid(),
-  reason: z.string().trim().min(2).max(500),
-});
-
-export const rejectBooking = createServerFn({ method: "POST" })
+export const rejectBookingLevel2 = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => RejectInput.parse(d))
+  .inputValidator((d: unknown) => RejectL1Input.parse(d))
   .handler(async ({ data, context }) => {
-    await assertApprover(context.userId);
+    const ctx = await getApproverContext(context.userId);
+    if (!ctx.isL2) throw new Error("Bạn không có quyền duyệt cấp 2");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: booking } = await supabaseAdmin
-      .from("booking_requests")
-      .select("status, requester_email, request_code, tracking_code")
-      .eq("id", data.id)
-      .single();
+      .from("booking_requests").select("status").eq("id", data.id).single();
     if (!booking) throw new Error("Không tìm thấy yêu cầu");
-    if (booking.status !== "pending") throw new Error("Chỉ có thể từ chối yêu cầu đang chờ duyệt");
+    if (!["pending", "pending_level_2"].includes(booking.status as string)) {
+      throw new Error("Chỉ có thể từ chối yêu cầu đang chờ lãnh đạo phê duyệt");
+    }
     const { error } = await supabaseAdmin
       .from("booking_requests")
       .update({
-        status: "rejected",
+        status: "rejected_level_2",
         reject_reason: data.reason,
+        level_2_reject_reason: data.reason,
+        level_2_rejected_by: context.userId,
+        level_2_rejected_at: new Date().toISOString(),
         rejected_by: context.userId,
         rejected_at: new Date().toISOString(),
-      })
+      } as never)
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     await writeAudit({
-      userId: context.userId,
-      action: "reject_booking",
-      entity_id: data.id,
-      new_value: { reason: data.reason },
+      userId: context.userId, action: "reject_level_2",
+      entity_id: data.id, new_value: { reason: data.reason },
     });
     return { ok: true };
   });
+
+// ===== Legacy aliases — kept so older callers keep working =====
+// (existing /admin/approvals already replaced, but other callers may exist)
+export const approveBooking = approveBookingLevel2;
+export const rejectBooking = rejectBookingLevel2;
 
 export const cancelBooking = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
