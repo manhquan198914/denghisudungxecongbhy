@@ -39,13 +39,27 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
+type Dept = { id: string; code: string | null; name: string };
+
 function HomePage() {
   const submit = useServerFn(createBookingRequest);
+  const fetchDepts = useServerFn(listActiveDepartments);
   const [submitted, setSubmitted] = useState<{ code: string } | null>(null);
+  const [depts, setDepts] = useState<Dept[] | null>(null);
+  const [deptsLoading, setDeptsLoading] = useState(true);
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { passengers: 1 },
   });
+
+  useEffect(() => {
+    let mounted = true;
+    fetchDepts()
+      .then((rows) => { if (mounted) setDepts(rows as Dept[]); })
+      .catch(() => { if (mounted) setDepts([]); })
+      .finally(() => { if (mounted) setDeptsLoading(false); });
+    return () => { mounted = false; };
+  }, [fetchDepts]);
 
   const onSubmit = async (values: FormData) => {
     try {
