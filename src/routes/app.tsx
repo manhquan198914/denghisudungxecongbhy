@@ -10,11 +10,14 @@ export const Route = createFileRoute("/app")({
 });
 
 function AppShell() {
-  const { user, roles, loading, isAdmin, isApprover, isDriver, signOut, mustChangePassword } = useAuth();
+  const { user, roles, loading, isAdmin, isApprover, isApproverL1, isApproverL2, isDriver, signOut, mustChangePassword } = useAuth();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!loading && user && mustChangePassword) navigate({ to: "/change-password" });
-  }, [loading, user, mustChangePassword, navigate]);
+    if (loading || !user) return;
+    if (mustChangePassword) { navigate({ to: "/change-password" }); return; }
+    // L1 approvers land directly on their approval queue
+    if (isApproverL1 && !isAdmin && !isApproverL2) navigate({ to: "/admin/approvals" });
+  }, [loading, user, mustChangePassword, isApproverL1, isApproverL2, isAdmin, navigate]);
 
   if (loading) return <div className="p-8 text-center text-muted-foreground">Đang tải...</div>;
 
