@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TraCuuIndexRouteImport } from './routes/tra-cuu.index'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TraCuuCodeRouteImport } from './routes/tra-cuu.$code'
 
 const AuthRoute = AuthRouteImport.update({
@@ -41,6 +42,11 @@ const TraCuuIndexRoute = TraCuuIndexRouteImport.update({
   path: '/tra-cuu/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
 const TraCuuCodeRoute = TraCuuCodeRouteImport.update({
   id: '/tra-cuu/$code',
   path: '/tra-cuu/$code',
@@ -49,34 +55,43 @@ const TraCuuCodeRoute = TraCuuCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
+  '/admin/': typeof AdminIndexRoute
   '/tra-cuu/': typeof TraCuuIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
+  '/admin': typeof AdminIndexRoute
   '/tra-cuu': typeof TraCuuIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
+  '/admin/': typeof AdminIndexRoute
   '/tra-cuu/': typeof TraCuuIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/app' | '/auth' | '/tra-cuu/$code' | '/tra-cuu/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/app'
+    | '/auth'
+    | '/tra-cuu/$code'
+    | '/admin/'
+    | '/tra-cuu/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/app' | '/auth' | '/tra-cuu/$code' | '/tra-cuu'
+  to: '/' | '/app' | '/auth' | '/tra-cuu/$code' | '/admin' | '/tra-cuu'
   id:
     | '__root__'
     | '/'
@@ -84,12 +99,13 @@ export interface FileRouteTypes {
     | '/app'
     | '/auth'
     | '/tra-cuu/$code'
+    | '/admin/'
     | '/tra-cuu/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AppRoute: typeof AppRoute
   AuthRoute: typeof AuthRoute
   TraCuuCodeRoute: typeof TraCuuCodeRoute
@@ -133,6 +149,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TraCuuIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/tra-cuu/$code': {
       id: '/tra-cuu/$code'
       path: '/tra-cuu/$code'
@@ -143,9 +166,19 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
+  AdminRoute: AdminRouteWithChildren,
   AppRoute: AppRoute,
   AuthRoute: AuthRoute,
   TraCuuCodeRoute: TraCuuCodeRoute,
@@ -154,3 +187,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
