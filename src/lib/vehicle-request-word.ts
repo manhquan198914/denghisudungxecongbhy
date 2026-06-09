@@ -10,7 +10,7 @@ type Passenger = { full_name: string; position: string | null; phone: string | n
 
 const TNR = "Times New Roman";
 
-function p(text: string, opts: { bold?: boolean; italic?: boolean; align?: AlignmentType; size?: number } = {}) {
+function p(text: string, opts: { bold?: boolean; italic?: boolean; align?: (typeof AlignmentType)[keyof typeof AlignmentType]; size?: number } = {}) {
   return new Paragraph({
     alignment: opts.align,
     children: [new TextRun({ text, bold: opts.bold, italics: opts.italic, font: TNR, size: opts.size ?? 26 })],
