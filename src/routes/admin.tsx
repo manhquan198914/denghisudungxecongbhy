@@ -32,7 +32,7 @@ function AdminError({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 function AdminLayout() {
-  const { user, loading, isAdmin, isApprover, isReportUser, isDriver, isViewer, roles, signOut, mustChangePassword } = useAuth();
+  const { user, loading, isAdmin, isApprover, isDriver, roles, signOut, mustChangePassword } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -45,7 +45,7 @@ function AdminLayout() {
   if (!user) return null;
   if (mustChangePassword) return null;
 
-  const allowed = isAdmin || isApprover || isReportUser || isDriver || isViewer;
+  const allowed = isAdmin || isApprover || isDriver;
   if (!allowed) {
     return (
       <div className="container mx-auto max-w-md py-12">
