@@ -43,7 +43,7 @@ const NAV_ALL = [
   { to: "/admin/approvers", label: "Người phê duyệt", icon: ShieldCheck, roles: ADMIN_ROLES },
   { to: "/admin/reports", label: "Báo cáo", icon: BarChart3, roles: REPORT_ROLES },
   { to: "/admin/audit-log", label: "Nhật ký hệ thống", icon: History, roles: ADMIN_ROLES },
-  { to: "/admin/settings", label: "Cấu hình", icon: Settings, roles: [] as string[] },
+  { to: "/admin/settings", label: "Cấu hình", icon: Settings, roles: ADMIN_ROLES },
 ] as const;
 
 export function AdminSidebar() {
