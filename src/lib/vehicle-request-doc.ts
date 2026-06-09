@@ -16,11 +16,14 @@ export function tripScopeLabel(scope: TripScope) {
   return scope === "out_province" ? "Ngoại tỉnh" : scope === "in_province" ? "Trong tỉnh" : "........................";
 }
 
+import { formatVietnamDateTime } from "./booking-constants";
+
+/**
+ * Format a datetime for the official "Giấy đề nghị sử dụng xe" document.
+ * Always renders in Asia/Ho_Chi_Minh as "HH:mm ngày DD/MM/YYYY".
+ */
 export function formatVNDateTime(d: string | Date | null | undefined) {
-  if (!d) return "........................";
-  const date = typeof d === "string" ? new Date(d) : d;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(date.getHours())}:${pad(date.getMinutes())} ngày ${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+  return formatVietnamDateTime(d);
 }
 
 export function vehicleSummary(

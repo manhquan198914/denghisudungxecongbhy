@@ -228,7 +228,7 @@ async function checkConflict(opts: {
     if (data?.length) {
       const label = kind === "vehicle" ? "Xe" : "Lái xe";
       messages.push(
-        `${label} đã trùng lịch với phiếu ${data[0].request_code ?? data[0].tracking_code} (${new Date(data[0].start_time).toLocaleString("vi-VN")} - ${new Date(data[0].end_time).toLocaleString("vi-VN")})`,
+        `${label} đã trùng lịch với phiếu ${data[0].request_code ?? data[0].tracking_code} (${new Date(data[0].start_time).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} - ${new Date(data[0].end_time).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })})`,
       );
     }
   }
