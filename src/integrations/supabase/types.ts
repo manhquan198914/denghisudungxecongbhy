@@ -226,6 +226,39 @@ export type Database = {
         }
         Relationships: []
       }
+      role_assignments: {
+        Row: {
+          created_at: string
+          department: string | null
+          email: string
+          full_name: string | null
+          id: string
+          note: string | null
+          phone: string | null
+          role: Database["public"]["Enums"]["app_role"]
+        }
+        Insert: {
+          created_at?: string
+          department?: string | null
+          email: string
+          full_name?: string | null
+          id?: string
+          note?: string | null
+          phone?: string | null
+          role: Database["public"]["Enums"]["app_role"]
+        }
+        Update: {
+          created_at?: string
+          department?: string | null
+          email?: string
+          full_name?: string | null
+          id?: string
+          note?: string | null
+          phone?: string | null
+          role?: Database["public"]["Enums"]["app_role"]
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -297,7 +330,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "approver" | "driver"
+      app_role: "admin" | "approver" | "driver" | "viewer"
       booking_status:
         | "pending"
         | "approved"
@@ -432,7 +465,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "approver", "driver"],
+      app_role: ["admin", "approver", "driver", "viewer"],
       booking_status: [
         "pending",
         "approved",
