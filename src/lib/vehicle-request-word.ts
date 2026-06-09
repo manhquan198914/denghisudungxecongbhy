@@ -103,7 +103,6 @@ export async function generateWord(args: {
     p("LÃNH ĐẠO PHÊ DUYỆT", { bold: true, align: AlignmentType.CENTER }),
     p("(Ký, ghi rõ họ tên)", { italic: true, align: AlignmentType.CENTER }),
     ...blanks(8),
-    p(approver.name, { bold: true, align: AlignmentType.CENTER }),
   ]});
 
   const signCols = showDeptMgr ? [3000, 3000, 3000] : [4500, 4500];

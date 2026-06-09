@@ -218,7 +218,6 @@ function DocumentPage() {
                 <div className="font-bold uppercase">Lãnh đạo phê duyệt</div>
                 <div className="italic mt-1">(Ký, ghi rõ họ tên)</div>
                 <div className="h-40" />
-                <div className="font-bold">{approver.name}</div>
               </td>
             </tr>
           </tbody>
