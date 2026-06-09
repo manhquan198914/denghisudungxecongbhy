@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.apply_role_assignments() FROM PUBLIC, anon, authenticated;
