@@ -213,23 +213,28 @@ export type Database = {
           department: string
           department_id: string | null
           destination: string
+          document_generated_at: string | null
+          document_status: string | null
           driver_id: string | null
           end_time: string
           id: string
           notes: string | null
           passengers: number
           pickup_location: string
+          position: string | null
           purpose: string
           reject_reason: string | null
           rejected_at: string | null
           rejected_by: string | null
           request_code: string | null
+          requested_vehicle_id: string | null
           requester_email: string | null
           requester_name: string
           requester_phone: string
           start_time: string
           status: Database["public"]["Enums"]["booking_status"]
           tracking_code: string
+          trip_scope: string | null
           updated_at: string
           vehicle_id: string | null
         }
@@ -242,23 +247,28 @@ export type Database = {
           department: string
           department_id?: string | null
           destination: string
+          document_generated_at?: string | null
+          document_status?: string | null
           driver_id?: string | null
           end_time: string
           id?: string
           notes?: string | null
           passengers?: number
           pickup_location: string
+          position?: string | null
           purpose: string
           reject_reason?: string | null
           rejected_at?: string | null
           rejected_by?: string | null
           request_code?: string | null
+          requested_vehicle_id?: string | null
           requester_email?: string | null
           requester_name: string
           requester_phone: string
           start_time: string
           status?: Database["public"]["Enums"]["booking_status"]
           tracking_code?: string
+          trip_scope?: string | null
           updated_at?: string
           vehicle_id?: string | null
         }
@@ -271,23 +281,28 @@ export type Database = {
           department?: string
           department_id?: string | null
           destination?: string
+          document_generated_at?: string | null
+          document_status?: string | null
           driver_id?: string | null
           end_time?: string
           id?: string
           notes?: string | null
           passengers?: number
           pickup_location?: string
+          position?: string | null
           purpose?: string
           reject_reason?: string | null
           rejected_at?: string | null
           rejected_by?: string | null
           request_code?: string | null
+          requested_vehicle_id?: string | null
           requester_email?: string | null
           requester_name?: string
           requester_phone?: string
           start_time?: string
           status?: Database["public"]["Enums"]["booking_status"]
           tracking_code?: string
+          trip_scope?: string | null
           updated_at?: string
           vehicle_id?: string | null
         }
@@ -304,6 +319,13 @@ export type Database = {
             columns: ["driver_id"]
             isOneToOne: false
             referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_requests_requested_vehicle_id_fkey"
+            columns: ["requested_vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
             referencedColumns: ["id"]
           },
           {
@@ -549,6 +571,44 @@ export type Database = {
           role?: Database["public"]["Enums"]["app_role"]
         }
         Relationships: []
+      }
+      trip_passengers: {
+        Row: {
+          booking_id: string
+          created_at: string
+          full_name: string
+          id: string
+          phone: string | null
+          position: string | null
+          sort_order: number
+        }
+        Insert: {
+          booking_id: string
+          created_at?: string
+          full_name: string
+          id?: string
+          phone?: string | null
+          position?: string | null
+          sort_order?: number
+        }
+        Update: {
+          booking_id?: string
+          created_at?: string
+          full_name?: string
+          id?: string
+          phone?: string | null
+          position?: string | null
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_passengers_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "booking_requests"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
