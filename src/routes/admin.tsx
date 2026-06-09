@@ -8,9 +8,28 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/admin")({
+  ssr: false,
   head: () => ({ meta: [{ title: "Quản trị - VietinBank BHY" }] }),
   component: AdminLayout,
+  errorComponent: AdminError,
 });
+
+function AdminError({ error, reset }: { error: Error; reset: () => void }) {
+  return (
+    <div className="container mx-auto max-w-lg py-12">
+      <Card>
+        <CardHeader><CardTitle>Đã có lỗi xảy ra</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p className="text-muted-foreground break-words">{error?.message ?? "Lỗi không xác định"}</p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={reset}>Thử lại</Button>
+            <Link to="/" className="text-primary hover:underline self-center">← Về trang chủ</Link>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 function AdminLayout() {
   const { user, loading, isAdmin, isApprover, isReportUser, isDriver, isViewer, roles, signOut } = useAuth();
