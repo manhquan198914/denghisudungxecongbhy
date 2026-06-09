@@ -1,18 +1,8 @@
-// Shared types and constants for the booking system
-export const DEPARTMENTS = [
-  "Ban Giám đốc",
-  "Phòng Khách hàng Doanh nghiệp",
-  "Phòng Khách hàng Cá nhân",
-  "Phòng Kế toán Giao dịch",
-  "Phòng Tổ chức Tổng hợp",
-  "Phòng Kho quỹ",
-  "Phòng Quản lý Rủi ro",
-  "Phòng Tổng hợp Tiếp thị",
-  "PGD Mỹ Hào",
-  "PGD Văn Lâm",
-  "PGD Yên Mỹ",
-  "Khác",
-] as const;
+// Shared types and constants for the booking system.
+// NOTE: Departments are sourced from the `departments` table — see
+// `listActiveDepartments` in `src/lib/departments.functions.ts`. Do not
+// reintroduce a static department list here.
+
 
 export const VEHICLE_TYPE_LABEL: Record<string, string> = {
   transfer: "Xe điều chuyển tiền",
