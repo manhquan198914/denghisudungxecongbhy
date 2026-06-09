@@ -217,6 +217,25 @@ export const approveBooking = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
 
+    // Create local calendar event
+    const title = `[${booking.request_code ?? booking.tracking_code}] ${booking.requester_name} · ${booking.department}`;
+    const { error: calErr } = await supabaseAdmin
+      .from("booking_calendar_events")
+      .upsert(
+        {
+          booking_id: data.id,
+          vehicle_id: data.vehicle_id,
+          driver_id: data.driver_id,
+          title,
+          location: `${booking.pickup_location} → ${booking.destination}`,
+          notes: booking.purpose,
+          start_time: booking.start_time,
+          end_time: booking.end_time,
+        },
+        { onConflict: "booking_id" },
+      );
+    if (calErr) throw new Error("Đã duyệt nhưng tạo lịch thất bại: " + calErr.message);
+
     await writeAudit({
       userId: context.userId,
       action: "approve_booking",
@@ -232,6 +251,7 @@ export const approveBooking = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
 
 const RejectInput = z.object({
   id: z.string().uuid(),
