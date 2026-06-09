@@ -431,6 +431,39 @@ export type Database = {
         }
         Relationships: []
       }
+      password_reset_requests: {
+        Row: {
+          created_at: string
+          email: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          notes: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -440,6 +473,8 @@ export type Database = {
           email: string | null
           full_name: string | null
           id: string
+          last_password_change: string | null
+          must_change_password: boolean
           phone: string | null
           status: string
           updated_at: string
@@ -452,6 +487,8 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id: string
+          last_password_change?: string | null
+          must_change_password?: boolean
           phone?: string | null
           status?: string
           updated_at?: string
@@ -464,6 +501,8 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id?: string
+          last_password_change?: string | null
+          must_change_password?: boolean
           phone?: string | null
           status?: string
           updated_at?: string
