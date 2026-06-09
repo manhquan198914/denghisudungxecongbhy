@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/app")({
-  head: () => ({ meta: [{ title: "Quản trị - VietinBank BHY" }] }),
+  head: () => ({ meta: [{ title: "Bảng điều khiển - VietinBank BHY" }] }),
   component: AppShell,
 });
 
@@ -55,9 +55,15 @@ function AppShell() {
                 <strong> approver</strong> (TP Tổ chức Tổng hợp), <strong>driver</strong> (Lái xe) hoặc <strong>admin</strong>.
               </p>
             )}
-            <ul className="list-disc pl-5 text-muted-foreground">
-              {isApprover && <li>Duyệt yêu cầu đặt xe (đang phát triển)</li>}
-              {isDriver && <li>Xem lịch lái xe được phân công (đang phát triển)</li>}
+            <ul className="list-disc pl-5 text-muted-foreground space-y-1">
+              {isApprover && <li>Duyệt yêu cầu đặt xe</li>}
+              {isDriver && (
+                <li>
+                  <Button size="sm" variant="outline" className="h-auto py-1" onClick={() => navigate({ to: "/driver/schedule" })}>
+                    Xem lịch công tác
+                  </Button>
+                </li>
+              )}
               {isAdmin && <li><Link to="/admin" className="text-primary hover:underline">→ Quản trị hệ thống (phân quyền, lái xe, người dùng)</Link></li>}
             </ul>
             <Link to="/" className="text-primary hover:underline">← Về trang đặt xe</Link>
