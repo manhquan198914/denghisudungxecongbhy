@@ -8,7 +8,12 @@ async function assertReportAccess(userId: string) {
     .from("user_roles")
     .select("role")
     .eq("user_id", userId)
-    .in("role", ["admin", "super_admin", "approver", "report_user"]);
+    .in("role", [
+      "admin", "super_admin",
+      "approver_level_1", "approver_level_2",
+      // legacy
+      "approver",
+    ]);
   if (!data?.length) throw new Error("Bạn không có quyền xem báo cáo");
 }
 
@@ -29,7 +34,10 @@ export const listCalendarBookings = createServerFn({ method: "GET" })
       .select("id, request_code, tracking_code, status, start_time, end_time, requester_name, department, pickup_location, destination, passengers, vehicles!booking_requests_vehicle_id_fkey(name, plate_number), drivers(full_name)")
       .gte("start_time", data.from)
       .lte("start_time", data.to)
-      .in("status", ["pending", "approved", "completed"])
+      .in("status", [
+        "pending", "pending_level_1", "pending_level_2",
+        "approved", "approved_final", "assigned", "in_progress", "completed",
+      ])
       .order("start_time", { ascending: true })
       .limit(500);
     if (error) throw new Error(error.message);
@@ -41,7 +49,12 @@ const ReportInput = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
   department: z.string().optional().nullable(),
-  status: z.enum(["all", "pending", "approved", "rejected", "cancelled", "completed"]).default("all"),
+  status: z.enum([
+    "all",
+    "pending", "pending_level_1", "approved_level_1", "rejected_level_1",
+    "pending_level_2", "approved_final", "rejected_level_2",
+    "approved", "rejected", "assigned", "in_progress", "cancelled", "completed",
+  ]).default("all"),
 });
 
 export const getReportData = createServerFn({ method: "GET" })

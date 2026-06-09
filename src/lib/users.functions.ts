@@ -3,7 +3,9 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const RoleEnum = z.enum([
-  "super_admin", "admin", "approver", "driver", "report_user", "viewer",
+  "super_admin", "admin", "approver_level_1", "approver_level_2", "driver",
+  // legacy values still accepted for backward compatibility
+  "approver", "report_user", "viewer",
 ]);
 
 function genTempPassword(): string {

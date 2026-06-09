@@ -27,26 +27,30 @@ import {
   RouteIcon,
 } from "lucide-react";
 
+const APPROVER_ROLES = ["admin", "super_admin", "approver", "approver_level_1", "approver_level_2"];
+const ADMIN_ROLES = ["admin", "super_admin"];
+const REPORT_ROLES = [...APPROVER_ROLES];
+
 const NAV_ALL = [
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: [] as string[] },
-  { to: "/admin/approvals", label: "Phê duyệt yêu cầu", icon: CheckSquare, roles: ["admin", "super_admin", "approver"] },
+  { to: "/admin/approvals", label: "Phê duyệt yêu cầu", icon: CheckSquare, roles: APPROVER_ROLES },
   { to: "/admin/calendar", label: "Lịch xe", icon: CalendarDays, roles: [] as string[] },
-  { to: "/admin/bookings", label: "Yêu cầu đặt xe", icon: FileText, roles: ["admin", "super_admin", "approver", "report_user"] },
-  { to: "/admin/vehicles", label: "Quản lý xe", icon: Car, roles: ["admin", "super_admin"] },
-  { to: "/admin/drivers", label: "Quản lý lái xe", icon: UserCog, roles: ["admin", "super_admin"] },
-  { to: "/admin/departments", label: "Phòng ban", icon: Building2, roles: ["admin", "super_admin"] },
-  { to: "/admin/users", label: "Người dùng", icon: Users, roles: ["admin", "super_admin"] },
-  { to: "/admin/approvers", label: "Người phê duyệt", icon: ShieldCheck, roles: ["admin", "super_admin"] },
-  { to: "/admin/reports", label: "Báo cáo", icon: BarChart3, roles: ["admin", "super_admin", "report_user"] },
-  { to: "/admin/audit-log", label: "Nhật ký hệ thống", icon: History, roles: ["admin", "super_admin"] },
+  { to: "/admin/bookings", label: "Yêu cầu đặt xe", icon: FileText, roles: APPROVER_ROLES },
+  { to: "/admin/vehicles", label: "Quản lý xe", icon: Car, roles: ADMIN_ROLES },
+  { to: "/admin/drivers", label: "Quản lý lái xe", icon: UserCog, roles: ADMIN_ROLES },
+  { to: "/admin/departments", label: "Phòng ban", icon: Building2, roles: ADMIN_ROLES },
+  { to: "/admin/users", label: "Người dùng", icon: Users, roles: ADMIN_ROLES },
+  { to: "/admin/approvers", label: "Người phê duyệt", icon: ShieldCheck, roles: ADMIN_ROLES },
+  { to: "/admin/reports", label: "Báo cáo", icon: BarChart3, roles: REPORT_ROLES },
+  { to: "/admin/audit-log", label: "Nhật ký hệ thống", icon: History, roles: ADMIN_ROLES },
   { to: "/admin/settings", label: "Cấu hình", icon: Settings, roles: [] as string[] },
 ] as const;
 
 export function AdminSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { roles, isDriver, isAdmin, isApprover, isReportUser } = useAuth();
+  const { roles, isDriver, isAdmin, isApprover } = useAuth();
 
-  const isPureDriver = isDriver && !isAdmin && !isApprover && !isReportUser;
+  const isPureDriver = isDriver && !isAdmin && !isApprover;
 
   const visibleNav = NAV_ALL.filter((item) => {
     if (item.roles.length === 0) return true;

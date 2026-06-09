@@ -24,10 +24,9 @@ export const Route = createFileRoute("/admin/users")({ component: UsersPage });
 const ROLES = [
   { v: "super_admin", l: "Super Admin", c: "bg-destructive text-destructive-foreground" },
   { v: "admin", l: "Admin", c: "bg-destructive/15 text-destructive border-destructive/40" },
-  { v: "approver", l: "Phê duyệt", c: "bg-primary/15 text-primary border-primary/40" },
+  { v: "approver_level_1", l: "Phê duyệt cấp 1", c: "bg-primary/15 text-primary border-primary/40" },
+  { v: "approver_level_2", l: "Phê duyệt cấp 2 (Lãnh đạo)", c: "bg-amber-100 text-amber-800 border-amber-300" },
   { v: "driver", l: "Lái xe", c: "bg-warning/15 text-warning-foreground" },
-  { v: "report_user", l: "Báo cáo", c: "bg-blue-100 text-blue-700" },
-  { v: "viewer", l: "Người xem", c: "bg-muted" },
 ];
 
 type UserRow = {
@@ -217,7 +216,7 @@ function CreateUserDialog({ open, onOpenChange, depts, onCreated, createFn }: {
   createFn: (args: { data: unknown }) => Promise<unknown>;
 }) {
   const [form, setForm] = useState({
-    email: "", full_name: "", phone: "", department_id: "", role: "approver", force_change: true, password: "",
+    email: "", full_name: "", phone: "", department_id: "", role: "approver_level_1", force_change: true, password: "",
   });
   const [loading, setLoading] = useState(false);
 
@@ -234,7 +233,7 @@ function CreateUserDialog({ open, onOpenChange, depts, onCreated, createFn }: {
       toast.success("Đã tạo người dùng");
       onCreated({ email: form.email, password: r.temp_password });
       onOpenChange(false);
-      setForm({ email: "", full_name: "", phone: "", department_id: "", role: "approver", force_change: true, password: "" });
+      setForm({ email: "", full_name: "", phone: "", department_id: "", role: "approver_level_1", force_change: true, password: "" });
     } catch (e) { toast.error((e as Error).message); }
     finally { setLoading(false); }
   };
