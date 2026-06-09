@@ -16,6 +16,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as TraCuuIndexRouteImport } from './routes/tra-cuu.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TraCuuCodeRouteImport } from './routes/tra-cuu.$code'
+import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -52,12 +53,18 @@ const TraCuuCodeRoute = TraCuuCodeRouteImport.update({
   path: '/tra-cuu/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminDashboardRoute = AdminDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/admin/': typeof AdminIndexRoute
   '/tra-cuu/': typeof TraCuuIndexRoute
@@ -66,6 +73,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/admin': typeof AdminIndexRoute
   '/tra-cuu': typeof TraCuuIndexRoute
@@ -76,6 +84,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
   '/tra-cuu/$code': typeof TraCuuCodeRoute
   '/admin/': typeof AdminIndexRoute
   '/tra-cuu/': typeof TraCuuIndexRoute
@@ -87,17 +96,26 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/auth'
+    | '/admin/dashboard'
     | '/tra-cuu/$code'
     | '/admin/'
     | '/tra-cuu/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/app' | '/auth' | '/tra-cuu/$code' | '/admin' | '/tra-cuu'
+  to:
+    | '/'
+    | '/app'
+    | '/auth'
+    | '/admin/dashboard'
+    | '/tra-cuu/$code'
+    | '/admin'
+    | '/tra-cuu'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/app'
     | '/auth'
+    | '/admin/dashboard'
     | '/tra-cuu/$code'
     | '/admin/'
     | '/tra-cuu/'
@@ -163,14 +181,23 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TraCuuCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/dashboard': {
+      id: '/admin/dashboard'
+      path: '/dashboard'
+      fullPath: '/admin/dashboard'
+      preLoaderRoute: typeof AdminDashboardRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
+  AdminDashboardRoute: typeof AdminDashboardRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminDashboardRoute: AdminDashboardRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
