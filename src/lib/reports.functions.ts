@@ -26,7 +26,7 @@ export const listCalendarBookings = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("booking_requests")
-      .select("id, request_code, tracking_code, status, start_time, end_time, requester_name, department, pickup_location, destination, passengers, vehicles(name, plate_number), drivers(full_name)")
+      .select("id, request_code, tracking_code, status, start_time, end_time, requester_name, department, pickup_location, destination, passengers, vehicles!booking_requests_vehicle_id_fkey(name, plate_number), drivers(full_name)")
       .gte("start_time", data.from)
       .lte("start_time", data.to)
       .in("status", ["pending", "approved", "completed"])
@@ -52,7 +52,7 @@ export const getReportData = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("booking_requests")
-      .select("id, request_code, tracking_code, status, start_time, end_time, requester_name, requester_phone, department, pickup_location, destination, purpose, passengers, reject_reason, vehicles(name, plate_number, vehicle_type), drivers(full_name, phone)")
+      .select("id, request_code, tracking_code, status, start_time, end_time, requester_name, requester_phone, department, pickup_location, destination, purpose, passengers, reject_reason, vehicles!booking_requests_vehicle_id_fkey(name, plate_number, vehicle_type), drivers(full_name, phone)")
       .gte("start_time", data.from)
       .lte("start_time", data.to)
       .order("start_time", { ascending: false })

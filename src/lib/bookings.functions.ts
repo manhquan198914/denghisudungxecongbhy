@@ -95,7 +95,7 @@ export const lookupBooking = createServerFn({ method: "GET" })
     const code = data.code.toUpperCase();
     const { data: row, error } = await supabaseAdmin
       .from("booking_requests")
-      .select("*, vehicles(name, plate_number), drivers(full_name, phone)")
+      .select("*, vehicles!booking_requests_vehicle_id_fkey(name, plate_number), drivers(full_name, phone)")
       .or(`tracking_code.eq.${code},request_code.eq.${code}`)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -128,7 +128,7 @@ export const listBookings = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("booking_requests")
-      .select("*, vehicles(name, plate_number), drivers(full_name, phone)")
+      .select("*, vehicles!booking_requests_vehicle_id_fkey(name, plate_number), drivers(full_name, phone)")
       .order("created_at", { ascending: false })
       .limit(300);
     if (data.status && data.status !== "all") q = q.eq("status", data.status);
@@ -334,7 +334,7 @@ export const listDriverBookings = createServerFn({ method: "GET" })
 
     const { data: bookings, error } = await supabaseAdmin
       .from("booking_requests")
-      .select("id, request_code, tracking_code, requester_name, department, purpose, pickup_location, destination, start_time, end_time, status, vehicles(name, plate_number)")
+      .select("id, request_code, tracking_code, requester_name, department, purpose, pickup_location, destination, start_time, end_time, status, vehicles!booking_requests_vehicle_id_fkey(name, plate_number)")
       .eq("driver_id", driver.id)
       .order("start_time", { ascending: true })
       .limit(500);
