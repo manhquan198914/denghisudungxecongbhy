@@ -2,7 +2,16 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User } from "@supabase/supabase-js";
 
-export type AppRole = "super_admin" | "admin" | "approver" | "driver" | "report_user" | "viewer";
+export type AppRole =
+  | "super_admin"
+  | "admin"
+  | "approver_level_1"
+  | "approver_level_2"
+  | "driver"
+  // legacy values kept for backward compatibility with existing rows
+  | "approver"
+  | "report_user"
+  | "viewer";
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
@@ -36,18 +45,28 @@ export function useAuth() {
   }, []);
 
   const isSuper = roles.includes("super_admin");
+  const isAdmin = isSuper || roles.includes("admin");
+  // Approver Level 1 — also accepts legacy "approver" role
+  const isApproverL1 = isSuper || isAdmin || roles.includes("approver_level_1") || roles.includes("approver");
+  const isApproverL2 = isSuper || isAdmin || roles.includes("approver_level_2");
+  const isAnyApprover = isApproverL1 || isApproverL2;
+  const isDriver = isSuper || roles.includes("driver");
+
   return {
     user,
     roles,
     loading,
     mustChangePassword,
     isSuperAdmin: isSuper,
-    isAdmin: isSuper || roles.includes("admin"),
-    isApprover: isSuper || roles.includes("admin") || roles.includes("approver"),
-    isDriver: isSuper || roles.includes("driver"),
-    isReportUser: isSuper || roles.includes("admin") || roles.includes("report_user"),
+    isAdmin,
+    isApprover: isAnyApprover,
+    isApproverL1,
+    isApproverL2,
+    isDriver,
+    // Reports access: admins + approvers (per new spec). Drivers excluded.
+    isReportUser: isAdmin || isAnyApprover,
     isViewer: roles.length > 0,
-    hasAnyAdminAccess: isSuper || roles.includes("admin") || roles.includes("approver") || roles.includes("report_user") || roles.includes("driver") || roles.includes("viewer"),
+    hasAnyAdminAccess: isAdmin || isAnyApprover || isDriver,
     signOut: async () => {
       await supabase.auth.signOut();
       window.location.href = "/";
