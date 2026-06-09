@@ -7,17 +7,21 @@ import {
   listBookings,
   approveBooking,
   rejectBooking,
+  completeBooking,
   listResourcesForApproval,
 } from "@/lib/bookings.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { STATUS_LABEL, STATUS_COLOR, formatDateTime } from "@/lib/booking-constants";
-import { CheckCircle2, XCircle, Clock } from "lucide-react";
+import { CheckCircle2, XCircle, Eye, Flag, Clock } from "lucide-react";
 
 export const Route = createFileRoute("/admin/approvals")({
   head: () => ({ meta: [{ title: "Phê duyệt yêu cầu - VietinBank BHY" }] }),
@@ -25,78 +29,125 @@ export const Route = createFileRoute("/admin/approvals")({
 });
 
 type Booking = Awaited<ReturnType<typeof listBookings>>[number];
+type StatusTab = "pending" | "approved" | "rejected" | "completed";
 
 function ApprovalsPage() {
-  const list = useServerFn(listBookings);
-  const resourcesFn = useServerFn(listResourcesForApproval);
-  const qc = useQueryClient();
-  const [selected, setSelected] = useState<Booking | null>(null);
-  const [rejecting, setRejecting] = useState<Booking | null>(null);
-
-  const { data: bookings = [], isLoading } = useQuery({
-    queryKey: ["bookings", "pending"],
-    queryFn: () => list({ data: { status: "pending" } }),
-  });
-
-  const { data: resources } = useQuery({
-    queryKey: ["approval-resources"],
-    queryFn: () => resourcesFn(),
-  });
-
-  const refresh = () => qc.invalidateQueries({ queryKey: ["bookings"] });
-
+  const [tab, setTab] = useState<StatusTab>("pending");
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold">Phê duyệt yêu cầu đặt xe</h1>
         <p className="text-sm text-muted-foreground">
-          Chọn xe và lái xe cho từng yêu cầu. Hệ thống tự kiểm tra trùng lịch.
+          Quản lý toàn bộ yêu cầu đặt xe theo trạng thái. Hệ thống tự kiểm tra trùng lịch xe và lái xe.
         </p>
       </div>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as StatusTab)}>
+        <TabsList>
+          <TabsTrigger value="pending">Chờ duyệt</TabsTrigger>
+          <TabsTrigger value="approved">Đã duyệt</TabsTrigger>
+          <TabsTrigger value="rejected">Từ chối</TabsTrigger>
+          <TabsTrigger value="completed">Hoàn thành</TabsTrigger>
+        </TabsList>
+        {(["pending", "approved", "rejected", "completed"] as StatusTab[]).map((s) => (
+          <TabsContent key={s} value={s} className="mt-4">
+            <BookingList status={s} />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
+  );
+}
 
-      {isLoading ? (
-        <p className="text-muted-foreground">Đang tải...</p>
-      ) : bookings.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Clock className="mx-auto mb-2 h-8 w-8" />
-            Không có yêu cầu nào đang chờ duyệt.
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-3">
-          {bookings.map((b) => (
-            <Card key={b.id}>
-              <CardHeader className="pb-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle className="text-base">
-                    <span className="font-mono">{b.request_code ?? b.tracking_code}</span> · {b.requester_name}
-                  </CardTitle>
-                  <Badge className={STATUS_COLOR[b.status]} variant="outline">
-                    {STATUS_LABEL[b.status]}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-1 text-sm">
-                <div><strong>Phòng ban:</strong> {b.department}</div>
-                <div><strong>Thời gian:</strong> {formatDateTime(b.start_time)} → {formatDateTime(b.end_time)}</div>
-                <div><strong>Hành trình:</strong> {b.pickup_location} → {b.destination}</div>
-                <div><strong>Mục đích:</strong> {b.purpose} · {b.passengers} người</div>
-                <div className="text-muted-foreground">SĐT: {b.requester_phone}</div>
-                <div className="flex gap-2 pt-2">
-                  <Button size="sm" onClick={() => setSelected(b)}>
-                    <CheckCircle2 className="mr-1 h-4 w-4" /> Duyệt & phân xe
-                  </Button>
-                  <Button size="sm" variant="destructive" onClick={() => setRejecting(b)}>
-                    <XCircle className="mr-1 h-4 w-4" /> Từ chối
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+function BookingList({ status }: { status: StatusTab }) {
+  const list = useServerFn(listBookings);
+  const resourcesFn = useServerFn(listResourcesForApproval);
+  const qc = useQueryClient();
+  const [selected, setSelected] = useState<Booking | null>(null);
+  const [rejecting, setRejecting] = useState<Booking | null>(null);
+  const [viewing, setViewing] = useState<Booking | null>(null);
+  const [completing, setCompleting] = useState<Booking | null>(null);
 
+  const { data: bookings = [], isLoading } = useQuery({
+    queryKey: ["bookings", status],
+    queryFn: () => list({ data: { status } }),
+  });
+
+  const { data: resources } = useQuery({
+    queryKey: ["approval-resources"],
+    queryFn: () => resourcesFn(),
+    enabled: status === "pending",
+  });
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ["bookings"] });
+
+  if (isLoading) return <p className="text-muted-foreground">Đang tải...</p>;
+  if (bookings.length === 0) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center text-muted-foreground">
+          <Clock className="mx-auto mb-2 h-8 w-8" />
+          Không có yêu cầu nào ở trạng thái này.
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <div className="grid gap-3">
+        {bookings.map((b) => (
+          <Card key={b.id}>
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-base">
+                  <span className="font-mono">{b.request_code ?? b.tracking_code}</span> · {b.requester_name}
+                </CardTitle>
+                <Badge className={STATUS_COLOR[b.status]} variant="outline">
+                  {STATUS_LABEL[b.status]}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+              <div><strong>Phòng ban:</strong> {b.department}</div>
+              <div><strong>Thời gian:</strong> {formatDateTime(b.start_time)} → {formatDateTime(b.end_time)}</div>
+              <div><strong>Hành trình:</strong> {b.pickup_location} → {b.destination}</div>
+              <div><strong>Mục đích:</strong> {b.purpose} · {b.passengers} người</div>
+              {b.vehicles && (
+                <div><strong>Xe:</strong> {b.vehicles.name} {b.vehicles.plate_number ? `(${b.vehicles.plate_number})` : ""}</div>
+              )}
+              {b.drivers && (
+                <div><strong>Lái xe:</strong> {b.drivers.full_name} {b.drivers.phone ? `· ${b.drivers.phone}` : ""}</div>
+              )}
+              {b.reject_reason && (
+                <div className="text-destructive"><strong>Lý do từ chối:</strong> {b.reject_reason}</div>
+              )}
+              <div className="text-muted-foreground">SĐT: {b.requester_phone}</div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button size="sm" variant="outline" onClick={() => setViewing(b)}>
+                  <Eye className="mr-1 h-4 w-4" /> Chi tiết
+                </Button>
+                {status === "pending" && (
+                  <>
+                    <Button size="sm" onClick={() => setSelected(b)}>
+                      <CheckCircle2 className="mr-1 h-4 w-4" /> Duyệt & phân xe
+                    </Button>
+                    <Button size="sm" variant="destructive" onClick={() => setRejecting(b)}>
+                      <XCircle className="mr-1 h-4 w-4" /> Từ chối
+                    </Button>
+                  </>
+                )}
+                {status === "approved" && (
+                  <Button size="sm" variant="secondary" onClick={() => setCompleting(b)}>
+                    <Flag className="mr-1 h-4 w-4" /> Hoàn thành
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <DetailDialog booking={viewing} onClose={() => setViewing(null)} />
       <ApproveDialog
         booking={selected}
         vehicles={resources?.vehicles ?? []}
@@ -109,7 +160,54 @@ function ApprovalsPage() {
         onClose={() => setRejecting(null)}
         onDone={() => { refresh(); setRejecting(null); }}
       />
-    </div>
+      <CompleteDialog
+        booking={completing}
+        onClose={() => setCompleting(null)}
+        onDone={() => { refresh(); setCompleting(null); }}
+      />
+    </>
+  );
+}
+
+function DetailDialog({ booking, onClose }: { booking: Booking | null; onClose: () => void }) {
+  if (!booking) return null;
+  return (
+    <Dialog open={!!booking} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Chi tiết yêu cầu {booking.request_code ?? booking.tracking_code}</DialogTitle>
+          <DialogDescription>Thông tin chi tiết của phiếu đặt xe.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2 text-sm">
+          <div><strong>Người yêu cầu:</strong> {booking.requester_name}</div>
+          <div><strong>Phòng ban:</strong> {booking.department}</div>
+          <div><strong>SĐT:</strong> {booking.requester_phone}</div>
+          {booking.requester_email && <div><strong>Email:</strong> {booking.requester_email}</div>}
+          <div><strong>Thời gian đi:</strong> {formatDateTime(booking.start_time)}</div>
+          <div><strong>Thời gian về:</strong> {formatDateTime(booking.end_time)}</div>
+          <div><strong>Điểm đón:</strong> {booking.pickup_location}</div>
+          <div><strong>Điểm đến:</strong> {booking.destination}</div>
+          <div><strong>Mục đích:</strong> {booking.purpose}</div>
+          <div><strong>Số người:</strong> {booking.passengers}</div>
+          {booking.notes && <div><strong>Ghi chú:</strong> {booking.notes}</div>}
+          {booking.vehicles && (
+            <div><strong>Xe được phân:</strong> {booking.vehicles.name} {booking.vehicles.plate_number ? `(${booking.vehicles.plate_number})` : ""}</div>
+          )}
+          {booking.drivers && (
+            <div><strong>Lái xe được phân:</strong> {booking.drivers.full_name} {booking.drivers.phone ? `· ${booking.drivers.phone}` : ""}</div>
+          )}
+          {booking.approved_at && <div><strong>Duyệt lúc:</strong> {formatDateTime(booking.approved_at)}</div>}
+          {booking.rejected_at && <div><strong>Từ chối lúc:</strong> {formatDateTime(booking.rejected_at)}</div>}
+          {booking.completed_at && <div><strong>Hoàn thành lúc:</strong> {formatDateTime(booking.completed_at)}</div>}
+          {booking.reject_reason && (
+            <div className="text-destructive"><strong>Lý do từ chối:</strong> {booking.reject_reason}</div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -136,7 +234,7 @@ function ApproveDialog({
     setSubmitting(true);
     try {
       await approve({ data: { id: booking.id, vehicle_id: vehicleId, driver_id: driverId } });
-      toast.success("Đã duyệt yêu cầu");
+      toast.success("Đã duyệt yêu cầu và tạo lịch");
       setVehicleId(""); setDriverId("");
       onDone();
     } catch (e) {
@@ -151,6 +249,7 @@ function ApproveDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Duyệt & phân xe</DialogTitle>
+          <DialogDescription>Chọn xe và lái xe. Hệ thống sẽ kiểm tra trùng lịch trước khi duyệt.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <div className="rounded-md bg-muted p-3">
@@ -212,6 +311,7 @@ function RejectDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Từ chối yêu cầu</DialogTitle>
+          <DialogDescription>Lý do sẽ được lưu vào lịch sử và gửi cho người yêu cầu.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
           <div className="rounded-md bg-muted p-3">
@@ -219,7 +319,7 @@ function RejectDialog({
           </div>
           <div>
             <Label>Lý do từ chối *</Label>
-            <Textarea rows={4} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Nhập lý do để gửi cho người yêu cầu..." />
+            <Textarea rows={4} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Nhập lý do..." />
           </div>
         </div>
         <DialogFooter>
@@ -242,6 +342,50 @@ function RejectDialog({
             }}
           >
             {submitting ? "Đang xử lý..." : "Xác nhận từ chối"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CompleteDialog({
+  booking, onClose, onDone,
+}: { booking: Booking | null; onClose: () => void; onDone: () => void }) {
+  const complete = useServerFn(completeBooking);
+  const [submitting, setSubmitting] = useState(false);
+
+  if (!booking) return null;
+
+  return (
+    <Dialog open={!!booking} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Hoàn thành chuyến đi</DialogTitle>
+          <DialogDescription>Đánh dấu yêu cầu này là đã hoàn thành.</DialogDescription>
+        </DialogHeader>
+        <div className="rounded-md bg-muted p-3 text-sm">
+          <strong>{booking.request_code ?? booking.tracking_code}</strong> · {booking.requester_name}
+          <div>{formatDateTime(booking.start_time)} → {formatDateTime(booking.end_time)}</div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+          <Button
+            disabled={submitting}
+            onClick={async () => {
+              setSubmitting(true);
+              try {
+                await complete({ data: { id: booking.id } });
+                toast.success("Đã đánh dấu hoàn thành");
+                onDone();
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Lỗi");
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+          >
+            {submitting ? "Đang xử lý..." : "Xác nhận"}
           </Button>
         </DialogFooter>
       </DialogContent>
