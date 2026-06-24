@@ -176,7 +176,7 @@ function BookingList({ status }: { status: StatusTab }) {
                 {status === "pending" && isPendingL1(b) && (isApproverL1 || isAdmin) && (
                   <>
                     <Button size="sm" onClick={() => setL1Open(b)}>
-                      <CheckCircle2 className="mr-1 h-4 w-4" /> Duyệt cấp 1
+                      <CheckCircle2 className="mr-1 h-4 w-4" /> Phân xe & chuyển lãnh đạo
                     </Button>
                     <Button size="sm" variant="destructive" onClick={() => setRejecting({ booking: b, level: 1 })}>
                       <XCircle className="mr-1 h-4 w-4" /> Từ chối cấp 1
@@ -186,10 +186,10 @@ function BookingList({ status }: { status: StatusTab }) {
                 {status === "pending" && isPendingL2(b) && (isApproverL2 || isAdmin) && (
                   <>
                     <Button size="sm" onClick={() => setL2Open(b)}>
-                      <CheckCircle2 className="mr-1 h-4 w-4" /> Duyệt cấp 2 & phân xe
+                      <CheckCircle2 className="mr-1 h-4 w-4" /> Phê duyệt
                     </Button>
                     <Button size="sm" variant="destructive" onClick={() => setRejecting({ booking: b, level: 2 })}>
-                      <XCircle className="mr-1 h-4 w-4" /> Từ chối cấp 2
+                      <XCircle className="mr-1 h-4 w-4" /> Từ chối
                     </Button>
                   </>
                 )}
