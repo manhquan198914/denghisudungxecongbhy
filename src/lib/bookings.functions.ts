@@ -529,6 +529,10 @@ export const rejectBookingLevel2 = createServerFn({ method: "POST" })
       .from("booking_requests")
       .update({
         status: "rejected_level_2",
+        // Giải phóng xe/lái xe đã tạm phân công để slot có thể được tái sử dụng
+        vehicle_id: null,
+        driver_id: null,
+        tentatively_assigned_at: null,
         reject_reason: data.reason,
         level_2_reject_reason: data.reason,
         level_2_rejected_by: context.userId,
