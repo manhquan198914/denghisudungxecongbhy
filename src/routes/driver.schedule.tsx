@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { STATUS_LABEL, STATUS_COLOR, formatDateTime, formatDate } from "@/lib/booking-constants";
 import { Calendar, MapPin, Clock, User, Car, ArrowLeft, LogOut } from "lucide-react";
+import { NotificationBell } from "@/components/notification-bell";
 
 export const Route = createFileRoute("/driver/schedule")({
   ssr: false,
@@ -207,6 +208,7 @@ function DriverSchedulePage() {
             </div>
           </div>
           <div className="flex items-center gap-3 text-sm">
+            <NotificationBell />
             <span className="hidden sm:inline">{user?.email}</span>
             <Button size="sm" variant="secondary" onClick={signOut}>
               <LogOut className="w-4 h-4 mr-1" /> Đăng xuất

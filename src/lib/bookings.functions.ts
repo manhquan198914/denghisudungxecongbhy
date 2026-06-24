@@ -201,7 +201,8 @@ export const listBookings = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
-// Check overlap for vehicle/driver excluding given booking id
+// Check overlap for vehicle/driver excluding given booking id.
+// Includes tentative assignment (pending_level_2) so a "tạm phân công" reserves the slot.
 async function checkConflict(opts: {
   vehicle_id?: string | null;
   driver_id?: string | null;
@@ -210,14 +211,21 @@ async function checkConflict(opts: {
   exclude_id?: string;
 }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const RESERVED_STATUSES = [
+    "pending_level_2",
+    "approved",
+    "approved_final",
+    "assigned",
+    "in_progress",
+  ];
   const messages: string[] = [];
   for (const kind of ["vehicle", "driver"] as const) {
     const id = kind === "vehicle" ? opts.vehicle_id : opts.driver_id;
     if (!id) continue;
     let q = supabaseAdmin
       .from("booking_requests")
-      .select("id, request_code, tracking_code, start_time, end_time")
-      .in("status", ["approved", "approved_final", "assigned", "in_progress"] as never[])
+      .select("id, request_code, tracking_code, start_time, end_time, status")
+      .in("status", RESERVED_STATUSES as never[])
       .lt("start_time", opts.end_time)
       .gt("end_time", opts.start_time);
     if (kind === "vehicle") q = q.eq("vehicle_id", id);
@@ -226,21 +234,101 @@ async function checkConflict(opts: {
     const { data, error } = await q;
     if (error) throw new Error(error.message);
     if (data?.length) {
-      const label = kind === "vehicle" ? "Xe" : "Lái xe";
+      const tz = "Asia/Ho_Chi_Minh";
+      const label = kind === "vehicle"
+        ? "Xe này đã có lịch sử dụng trong khoảng thời gian đã chọn. Vui lòng chọn xe khác."
+        : "Lái xe này đã có lịch công tác trong khoảng thời gian đã chọn. Vui lòng chọn lái xe khác.";
       messages.push(
-        `${label} đã trùng lịch với phiếu ${data[0].request_code ?? data[0].tracking_code} (${new Date(data[0].start_time).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} - ${new Date(data[0].end_time).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })})`,
+        `${label} (Phiếu ${data[0].request_code ?? data[0].tracking_code}: ${new Date(data[0].start_time).toLocaleString("vi-VN", { timeZone: tz })} - ${new Date(data[0].end_time).toLocaleString("vi-VN", { timeZone: tz })})`,
       );
     }
   }
   return messages;
 }
 
+// Build & insert driver notification (and audit) when L2 finalizes assignment.
+async function notifyDriverAssigned(opts: {
+  booking_id: string;
+  driver_id: string;
+  notification_type?: string;
+  titleOverride?: string;
+}) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: driver } = await supabaseAdmin
+    .from("drivers")
+    .select("id, full_name, user_id, email")
+    .eq("id", opts.driver_id)
+    .maybeSingle();
+  if (!driver?.user_id) return; // driver not linked to an auth user — skip silently
+
+  const { data: booking } = await supabaseAdmin
+    .from("booking_requests")
+    .select(
+      "request_code, tracking_code, requester_name, department, start_time, end_time, pickup_location, destination, purpose, passengers, notes, vehicles!booking_requests_vehicle_id_fkey(name, plate_number)",
+    )
+    .eq("id", opts.booking_id)
+    .maybeSingle();
+  if (!booking) return;
+
+  const tz = "Asia/Ho_Chi_Minh";
+  const fmt = (d: string) =>
+    new Date(d).toLocaleString("vi-VN", { timeZone: tz, hour12: false });
+  const v = (booking as unknown as { vehicles?: { name?: string; plate_number?: string | null } | null }).vehicles;
+  const lines = [
+    `Mã yêu cầu: ${booking.request_code ?? booking.tracking_code}`,
+    `Người đề nghị: ${booking.requester_name} (${booking.department})`,
+    `Thời gian đi: ${fmt(booking.start_time as string)}`,
+    `Thời gian về: ${fmt(booking.end_time as string)}`,
+    `Điểm xuất phát: ${booking.pickup_location}`,
+    `Nơi đến: ${booking.destination}`,
+    `Mục đích: ${booking.purpose}`,
+    `Số người: ${booking.passengers}`,
+    v?.name ? `Xe: ${v.name}${v.plate_number ? ` (${v.plate_number})` : ""}` : null,
+    booking.notes ? `Ghi chú: ${booking.notes}` : null,
+  ].filter(Boolean) as string[];
+
+  await supabaseAdmin.from("notifications").insert({
+    recipient_user_id: driver.user_id,
+    recipient_role: "driver",
+    booking_id: opts.booking_id,
+    title: opts.titleOverride ?? "Anh/Chị có chuyến xe mới được phân công",
+    message: lines.join("\n"),
+    notification_type: opts.notification_type ?? "driver_assignment",
+  });
+}
+
+async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: string }) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: driver } = await supabaseAdmin
+    .from("drivers")
+    .select("user_id")
+    .eq("id", opts.driver_id)
+    .maybeSingle();
+  if (!driver?.user_id) return;
+  const { data: booking } = await supabaseAdmin
+    .from("booking_requests")
+    .select("request_code, tracking_code, start_time, end_time, destination")
+    .eq("id", opts.booking_id)
+    .maybeSingle();
+  if (!booking) return;
+  const tz = "Asia/Ho_Chi_Minh";
+  const fmt = (d: string) => new Date(d).toLocaleString("vi-VN", { timeZone: tz, hour12: false });
+  await supabaseAdmin.from("notifications").insert({
+    recipient_user_id: driver.user_id,
+    recipient_role: "driver",
+    booking_id: opts.booking_id,
+    title: "Chuyến xe đã được hủy phân công",
+    message: `Phiếu ${booking.request_code ?? booking.tracking_code} (${fmt(booking.start_time as string)} → ${booking.destination}) đã được hủy phân công cho Anh/Chị.`,
+    notification_type: "driver_unassigned",
+  });
+}
+
 // ============= 2-LEVEL APPROVAL =============
 
 const ApproveL1Input = z.object({
   id: z.string().uuid(),
-  vehicle_id: z.string().uuid().optional().nullable(),
-  driver_id: z.string().uuid().optional().nullable(),
+  vehicle_id: z.string().uuid({ message: "Vui lòng chọn xe" }),
+  driver_id: z.string().uuid({ message: "Vui lòng chọn lái xe" }),
   note: z.string().trim().max(500).optional().nullable(),
 });
 
@@ -257,20 +345,33 @@ export const approveBookingLevel1 = createServerFn({ method: "POST" })
     if (!["pending", "pending_level_1"].includes(booking.status as string)) {
       throw new Error("Yêu cầu này không ở trạng thái chờ duyệt cấp 1");
     }
-    const update: Record<string, unknown> = {
-      status: "pending_level_2",
-      level_1_approved_by: context.userId,
-      level_1_approved_at: new Date().toISOString(),
-      level_1_note: data.note ?? null,
-    };
-    if (data.vehicle_id) update.vehicle_id = data.vehicle_id;
-    if (data.driver_id) update.driver_id = data.driver_id;
+    // Conflict check (vehicle + driver) — includes other tentative assignments
+    const conflicts = await checkConflict({
+      vehicle_id: data.vehicle_id,
+      driver_id: data.driver_id,
+      start_time: booking.start_time as string,
+      end_time: booking.end_time as string,
+      exclude_id: data.id,
+    });
+    if (conflicts.length) throw new Error(conflicts.join(" • "));
+
     const { error } = await supabaseAdmin
-      .from("booking_requests").update(update as never).eq("id", data.id);
+      .from("booking_requests")
+      .update({
+        status: "pending_level_2",
+        vehicle_id: data.vehicle_id,
+        driver_id: data.driver_id,
+        level_1_approved_by: context.userId,
+        level_1_approved_at: new Date().toISOString(),
+        level_1_note: data.note ?? null,
+        tentatively_assigned_at: new Date().toISOString(),
+      } as never)
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     await writeAudit({
-      userId: context.userId, action: "approve_level_1",
-      entity_id: data.id, new_value: { note: data.note ?? null },
+      userId: context.userId, action: "assign_level_1",
+      entity_id: data.id,
+      new_value: { vehicle_id: data.vehicle_id, driver_id: data.driver_id, note: data.note ?? null },
     });
     return { ok: true };
   });
@@ -315,8 +416,9 @@ export const rejectBookingLevel1 = createServerFn({ method: "POST" })
 
 const ApproveL2Input = z.object({
   id: z.string().uuid(),
-  vehicle_id: z.string().uuid(),
-  driver_id: z.string().uuid(),
+  // Optional override (admin may force assign without L1 step); normal L2 path uses L1's assignment.
+  vehicle_id: z.string().uuid().optional().nullable(),
+  driver_id: z.string().uuid().optional().nullable(),
   note: z.string().trim().max(500).optional().nullable(),
 });
 
@@ -325,22 +427,33 @@ export const approveBookingLevel2 = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => ApproveL2Input.parse(d))
   .handler(async ({ data, context }) => {
     const ctx = await getApproverContext(context.userId);
-    if (!ctx.isL2) throw new Error("Bạn không có quyền duyệt cấp 2");
+    if (!ctx.isL2) throw new Error("Bạn không có quyền phê duyệt cấp 2");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: booking, error: bErr } = await supabaseAdmin
       .from("booking_requests").select("*").eq("id", data.id).single();
     if (bErr || !booking) throw new Error("Không tìm thấy yêu cầu");
-    // Accept legacy "pending" too (admin can finalize older pending bookings directly)
     if (!["pending", "pending_level_2"].includes(booking.status as string)) {
       throw new Error("Yêu cầu này không ở trạng thái chờ lãnh đạo phê duyệt");
     }
+
+    // Lãnh đạo cấp 2 chỉ phê duyệt — xe/lái xe đã do cấp 1 phân.
+    // Cho phép override (admin) nếu truyền vào, ngược lại dùng giá trị đã có.
+    const vehicleId = (data.vehicle_id ?? booking.vehicle_id) as string | null;
+    const driverId = (data.driver_id ?? booking.driver_id) as string | null;
+    if (!vehicleId || !driverId) {
+      throw new Error("Yêu cầu chưa được phân xe và lái xe ở cấp 1");
+    }
+
+    // Re-check conflict (loại trừ chính booking này — đang được tạm phân công cho nó)
     const conflicts = await checkConflict({
-      vehicle_id: data.vehicle_id, driver_id: data.driver_id,
-      start_time: booking.start_time, end_time: booking.end_time, exclude_id: data.id,
+      vehicle_id: vehicleId,
+      driver_id: driverId,
+      start_time: booking.start_time as string,
+      end_time: booking.end_time as string,
+      exclude_id: data.id,
     });
     if (conflicts.length) throw new Error(conflicts.join(" • "));
 
-    // Determine final approver based on trip_scope
     const isOut = (booking.trip_scope as string | null) === "out_province";
     const finalName = isOut ? "Trần Đức Anh" : "Nguyễn Đức Thái Hoàng";
     const finalTitle = isOut ? "Giám Đốc Chi nhánh" : "Phó Giám Đốc";
@@ -349,8 +462,8 @@ export const approveBookingLevel2 = createServerFn({ method: "POST" })
       .from("booking_requests")
       .update({
         status: "approved_final",
-        vehicle_id: data.vehicle_id,
-        driver_id: data.driver_id,
+        vehicle_id: vehicleId,
+        driver_id: driverId,
         approved_by: context.userId,
         approved_at: new Date().toISOString(),
         level_2_approved_by: context.userId,
@@ -368,8 +481,8 @@ export const approveBookingLevel2 = createServerFn({ method: "POST" })
       .upsert(
         {
           booking_id: data.id,
-          vehicle_id: data.vehicle_id,
-          driver_id: data.driver_id,
+          vehicle_id: vehicleId,
+          driver_id: driverId,
           title,
           location: `${booking.pickup_location} → ${booking.destination}`,
           notes: booking.purpose,
@@ -383,8 +496,12 @@ export const approveBookingLevel2 = createServerFn({ method: "POST" })
     await writeAudit({
       userId: context.userId, action: "final_approval_completed",
       entity_id: data.id,
-      new_value: { vehicle_id: data.vehicle_id, driver_id: data.driver_id, final_approver_name: finalName },
+      new_value: { vehicle_id: vehicleId, driver_id: driverId, final_approver_name: finalName },
     });
+
+    // Gửi thông báo chính thức cho lái xe (chỉ ở bước cấp 2 phê duyệt)
+    await notifyDriverAssigned({ booking_id: data.id, driver_id: driverId });
+
     await supabaseAdmin.from("email_logs").insert({
       to_email: booking.requester_email ?? "requester@unknown",
       subject: `[Đặt xe] Yêu cầu ${booking.request_code ?? booking.tracking_code} đã được phê duyệt`,
@@ -412,6 +529,10 @@ export const rejectBookingLevel2 = createServerFn({ method: "POST" })
       .from("booking_requests")
       .update({
         status: "rejected_level_2",
+        // Giải phóng xe/lái xe đã tạm phân công để slot có thể được tái sử dụng
+        vehicle_id: null,
+        driver_id: null,
+        tentatively_assigned_at: null,
         reject_reason: data.reason,
         level_2_reject_reason: data.reason,
         level_2_rejected_by: context.userId,

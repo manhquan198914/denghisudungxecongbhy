@@ -176,7 +176,7 @@ function BookingList({ status }: { status: StatusTab }) {
                 {status === "pending" && isPendingL1(b) && (isApproverL1 || isAdmin) && (
                   <>
                     <Button size="sm" onClick={() => setL1Open(b)}>
-                      <CheckCircle2 className="mr-1 h-4 w-4" /> Duyệt cấp 1
+                      <CheckCircle2 className="mr-1 h-4 w-4" /> Phân xe & chuyển lãnh đạo
                     </Button>
                     <Button size="sm" variant="destructive" onClick={() => setRejecting({ booking: b, level: 1 })}>
                       <XCircle className="mr-1 h-4 w-4" /> Từ chối cấp 1
@@ -186,10 +186,10 @@ function BookingList({ status }: { status: StatusTab }) {
                 {status === "pending" && isPendingL2(b) && (isApproverL2 || isAdmin) && (
                   <>
                     <Button size="sm" onClick={() => setL2Open(b)}>
-                      <CheckCircle2 className="mr-1 h-4 w-4" /> Duyệt cấp 2 & phân xe
+                      <CheckCircle2 className="mr-1 h-4 w-4" /> Phê duyệt
                     </Button>
                     <Button size="sm" variant="destructive" onClick={() => setRejecting({ booking: b, level: 2 })}>
-                      <XCircle className="mr-1 h-4 w-4" /> Từ chối cấp 2
+                      <XCircle className="mr-1 h-4 w-4" /> Từ chối
                     </Button>
                   </>
                 )}
@@ -294,15 +294,19 @@ function ApproveL1Dialog({
 
   if (!booking) return null;
   const handle = async () => {
+    if (!vehicleId || !driverId) {
+      toast.error("Vui lòng chọn xe và lái xe trước khi chuyển lãnh đạo phê duyệt");
+      return;
+    }
     setSubmitting(true);
     try {
       await approve({ data: {
         id: booking.id,
-        vehicle_id: vehicleId || null,
-        driver_id: driverId || null,
+        vehicle_id: vehicleId,
+        driver_id: driverId,
         note: note.trim() || null,
       } });
-      toast.success("Đã duyệt cấp 1, chuyển sang chờ lãnh đạo phê duyệt");
+      toast.success("Đã phân xe và chuyển lãnh đạo phê duyệt");
       setVehicleId(""); setDriverId(""); setNote("");
       onDone();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Lỗi"); }
@@ -313,89 +317,9 @@ function ApproveL1Dialog({
     <Dialog open={!!booking} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Duyệt cấp 1 (Phòng TC-TH)</DialogTitle>
-          <DialogDescription>Phòng TC-TH xác nhận yêu cầu. Có thể đề xuất sẵn xe/lái xe để lãnh đạo duyệt.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3 text-sm">
-          <div className="rounded-md bg-muted p-3">
-            <div><strong>{booking.request_code ?? booking.tracking_code}</strong> · {booking.requester_name}</div>
-            <div>{formatDateTime(booking.start_time)} → {formatDateTime(booking.end_time)}</div>
-            <div>{booking.pickup_location} → {booking.destination}</div>
-          </div>
-          <div>
-            <Label>Đề xuất xe (tùy chọn)</Label>
-            <Select value={vehicleId} onValueChange={setVehicleId}>
-              <SelectTrigger><SelectValue placeholder="-- Không chọn --" /></SelectTrigger>
-              <SelectContent>
-                {vehicles.map((v) => (
-                  <SelectItem key={v.id} value={v.id} disabled={v.status === "maintenance" || v.status === "inactive"}>
-                    {v.name} {v.plate_number ? `(${v.plate_number})` : ""} · {v.seats} chỗ
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label>Đề xuất lái xe (tùy chọn)</Label>
-            <Select value={driverId} onValueChange={setDriverId}>
-              <SelectTrigger><SelectValue placeholder="-- Không chọn --" /></SelectTrigger>
-              <SelectContent>
-                {drivers.map((d) => (
-                  <SelectItem key={d.id} value={d.id} disabled={d.status === "inactive" || d.status === "on_leave"}>
-                    {d.full_name} {d.phone ? `· ${d.phone}` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label>Ghi chú cấp 1</Label>
-            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú nội bộ..." />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Đóng</Button>
-          <Button onClick={handle} disabled={submitting}>{submitting ? "Đang duyệt..." : "Duyệt cấp 1"}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ApproveL2Dialog({
-  booking, vehicles, drivers, onClose, onDone,
-}: {
-  booking: Booking | null; vehicles: VehicleOpt[]; drivers: DriverOpt[];
-  onClose: () => void; onDone: () => void;
-}) {
-  const approve = useServerFn(approveBookingLevel2);
-  const [vehicleId, setVehicleId] = useState(booking?.vehicle_id ?? "");
-  const [driverId, setDriverId] = useState(booking?.driver_id ?? "");
-  const [note, setNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  if (!booking) return null;
-  const vid = vehicleId || booking.vehicle_id || "";
-  const did = driverId || booking.driver_id || "";
-
-  const handle = async () => {
-    if (!vid || !did) { toast.error("Vui lòng chọn xe và lái xe"); return; }
-    setSubmitting(true);
-    try {
-      await approve({ data: { id: booking.id, vehicle_id: vid, driver_id: did, note: note.trim() || null } });
-      toast.success("Lãnh đạo đã phê duyệt và tạo lịch xe");
-      onDone();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Lỗi"); }
-    finally { setSubmitting(false); }
-  };
-
-  return (
-    <Dialog open={!!booking} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Lãnh đạo phê duyệt (Cấp 2)</DialogTitle>
+          <DialogTitle>Phân xe & chuyển lãnh đạo phê duyệt</DialogTitle>
           <DialogDescription>
-            Trip: {booking.trip_scope === "out_province" ? "Ngoại tỉnh — Trần Đức Anh ký" : "Trong tỉnh — Nguyễn Đức Thái Hoàng ký"}
+            Phòng TC-TH chọn xe và lái xe phù hợp. Hệ thống sẽ kiểm tra trùng lịch tự động.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
@@ -403,15 +327,15 @@ function ApproveL2Dialog({
             <div><strong>{booking.request_code ?? booking.tracking_code}</strong> · {booking.requester_name}</div>
             <div>{formatDateTime(booking.start_time)} → {formatDateTime(booking.end_time)}</div>
             <div>{booking.pickup_location} → {booking.destination} · {booking.passengers} người</div>
-            {(booking.vehicle_id || booking.driver_id) && (
+            {booking.trip_scope && (
               <div className="mt-1 text-xs text-muted-foreground">
-                Cấp 1 đề xuất: {booking.vehicles?.name ?? "—"} / {booking.drivers?.full_name ?? "—"}
+                Loại chuyến: {booking.trip_scope === "out_province" ? "Ngoại tỉnh (GĐCN ký)" : "Trong tỉnh (PGĐ ký)"}
               </div>
             )}
           </div>
           <div>
             <Label>Chọn xe *</Label>
-            <Select value={vid} onValueChange={setVehicleId}>
+            <Select value={vehicleId} onValueChange={setVehicleId}>
               <SelectTrigger><SelectValue placeholder="Chọn xe phù hợp" /></SelectTrigger>
               <SelectContent>
                 {vehicles.map((v) => (
@@ -424,7 +348,7 @@ function ApproveL2Dialog({
           </div>
           <div>
             <Label>Chọn lái xe *</Label>
-            <Select value={did} onValueChange={setDriverId}>
+            <Select value={driverId} onValueChange={setDriverId}>
               <SelectTrigger><SelectValue placeholder="Chọn lái xe" /></SelectTrigger>
               <SelectContent>
                 {drivers.map((d) => (
@@ -436,13 +360,81 @@ function ApproveL2Dialog({
             </Select>
           </div>
           <div>
-            <Label>Ghi chú lãnh đạo</Label>
+            <Label>Ghi chú xử lý (tùy chọn)</Label>
+            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú nội bộ gửi lãnh đạo..." />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+          <Button onClick={handle} disabled={submitting || !vehicleId || !driverId}>
+            {submitting ? "Đang xử lý..." : "Chuyển lãnh đạo phê duyệt"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ApproveL2Dialog({
+  booking, onClose, onDone,
+}: {
+  booking: Booking | null; vehicles: VehicleOpt[]; drivers: DriverOpt[];
+  onClose: () => void; onDone: () => void;
+}) {
+  const approve = useServerFn(approveBookingLevel2);
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  if (!booking) return null;
+
+  const handle = async () => {
+    if (!booking.vehicle_id || !booking.driver_id) {
+      toast.error("Yêu cầu chưa được phân xe/lái xe ở cấp 1");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await approve({ data: { id: booking.id, note: note.trim() || null } });
+      toast.success("Đã phê duyệt — thông báo đã gửi cho lái xe");
+      onDone();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Lỗi"); }
+    finally { setSubmitting(false); }
+  };
+
+  const isOut = booking.trip_scope === "out_province";
+  return (
+    <Dialog open={!!booking} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Lãnh đạo phê duyệt</DialogTitle>
+          <DialogDescription>
+            {isOut ? "Ngoại tỉnh — Giám đốc Chi nhánh ký" : "Trong tỉnh — Phó Giám đốc ký"}.
+            Vui lòng kiểm tra thông tin đã được Phòng TC-TH phân công.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2 text-sm">
+          <div className="rounded-md bg-muted p-3 space-y-1">
+            <div><strong>{booking.request_code ?? booking.tracking_code}</strong> · {booking.requester_name} · {booking.department}</div>
+            <div><strong>Thời gian:</strong> {formatDateTime(booking.start_time)} → {formatDateTime(booking.end_time)}</div>
+            <div><strong>Hành trình:</strong> {booking.pickup_location} → {booking.destination}</div>
+            <div><strong>Mục đích:</strong> {booking.purpose} · {booking.passengers} người</div>
+          </div>
+          <div className="rounded-md border p-3 space-y-1">
+            <div className="font-medium">Đã phân công bởi Phòng TC-TH:</div>
+            <div><strong>Xe:</strong> {booking.vehicles?.name ?? "—"} {booking.vehicles?.plate_number ? `(${booking.vehicles.plate_number})` : ""}</div>
+            <div><strong>Lái xe:</strong> {booking.drivers?.full_name ?? "—"} {booking.drivers?.phone ? `· ${booking.drivers.phone}` : ""}</div>
+            {booking.level_1_note && <div><strong>Ghi chú cấp 1:</strong> {booking.level_1_note}</div>}
+          </div>
+          <div>
+            <Label>Ghi chú phê duyệt (tùy chọn)</Label>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Đóng</Button>
-          <Button onClick={handle} disabled={submitting}>{submitting ? "Đang duyệt..." : "Lãnh đạo phê duyệt"}</Button>
+          <Button onClick={handle} disabled={submitting}>
+            {submitting ? "Đang phê duyệt..." : "Phê duyệt"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
