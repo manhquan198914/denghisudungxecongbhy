@@ -327,8 +327,8 @@ async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: str
 
 const ApproveL1Input = z.object({
   id: z.string().uuid(),
-  vehicle_id: z.string().uuid().optional().nullable(),
-  driver_id: z.string().uuid().optional().nullable(),
+  vehicle_id: z.string().uuid({ message: "Vui lòng chọn xe" }),
+  driver_id: z.string().uuid({ message: "Vui lòng chọn lái xe" }),
   note: z.string().trim().max(500).optional().nullable(),
 });
 
@@ -345,20 +345,33 @@ export const approveBookingLevel1 = createServerFn({ method: "POST" })
     if (!["pending", "pending_level_1"].includes(booking.status as string)) {
       throw new Error("Yêu cầu này không ở trạng thái chờ duyệt cấp 1");
     }
-    const update: Record<string, unknown> = {
-      status: "pending_level_2",
-      level_1_approved_by: context.userId,
-      level_1_approved_at: new Date().toISOString(),
-      level_1_note: data.note ?? null,
-    };
-    if (data.vehicle_id) update.vehicle_id = data.vehicle_id;
-    if (data.driver_id) update.driver_id = data.driver_id;
+    // Conflict check (vehicle + driver) — includes other tentative assignments
+    const conflicts = await checkConflict({
+      vehicle_id: data.vehicle_id,
+      driver_id: data.driver_id,
+      start_time: booking.start_time as string,
+      end_time: booking.end_time as string,
+      exclude_id: data.id,
+    });
+    if (conflicts.length) throw new Error(conflicts.join(" • "));
+
     const { error } = await supabaseAdmin
-      .from("booking_requests").update(update as never).eq("id", data.id);
+      .from("booking_requests")
+      .update({
+        status: "pending_level_2",
+        vehicle_id: data.vehicle_id,
+        driver_id: data.driver_id,
+        level_1_approved_by: context.userId,
+        level_1_approved_at: new Date().toISOString(),
+        level_1_note: data.note ?? null,
+        tentatively_assigned_at: new Date().toISOString(),
+      } as never)
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     await writeAudit({
-      userId: context.userId, action: "approve_level_1",
-      entity_id: data.id, new_value: { note: data.note ?? null },
+      userId: context.userId, action: "assign_level_1",
+      entity_id: data.id,
+      new_value: { vehicle_id: data.vehicle_id, driver_id: data.driver_id, note: data.note ?? null },
     });
     return { ok: true };
   });
