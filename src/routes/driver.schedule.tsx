@@ -208,6 +208,7 @@ function DriverSchedulePage() {
             </div>
           </div>
           <div className="flex items-center gap-3 text-sm">
+            <NotificationBell />
             <span className="hidden sm:inline">{user?.email}</span>
             <Button size="sm" variant="secondary" onClick={signOut}>
               <LogOut className="w-4 h-4 mr-1" /> Đăng xuất
