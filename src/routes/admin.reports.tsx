@@ -17,7 +17,14 @@ import { format, startOfMonth, endOfMonth } from "date-fns";
 export const Route = createFileRoute("/admin/reports")({
   head: () => ({ meta: [{ title: "Báo cáo - VietinBank BHY" }] }),
   component: ReportsPage,
+  errorComponent: ({ error }) => (
+    <div className="rounded-lg border bg-card p-6 text-center">
+      <h2 className="text-lg font-semibold">Không thể tải báo cáo</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{error?.message || "Bạn không có quyền xem mục báo cáo này."}</p>
+    </div>
+  ),
 });
+
 
 function ReportsPage() {
   const fetchReport = useServerFn(getReportData);
