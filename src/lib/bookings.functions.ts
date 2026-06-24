@@ -416,8 +416,9 @@ export const rejectBookingLevel1 = createServerFn({ method: "POST" })
 
 const ApproveL2Input = z.object({
   id: z.string().uuid(),
-  vehicle_id: z.string().uuid(),
-  driver_id: z.string().uuid(),
+  // Optional override (admin may force assign without L1 step); normal L2 path uses L1's assignment.
+  vehicle_id: z.string().uuid().optional().nullable(),
+  driver_id: z.string().uuid().optional().nullable(),
   note: z.string().trim().max(500).optional().nullable(),
 });
 
@@ -426,22 +427,33 @@ export const approveBookingLevel2 = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => ApproveL2Input.parse(d))
   .handler(async ({ data, context }) => {
     const ctx = await getApproverContext(context.userId);
-    if (!ctx.isL2) throw new Error("Bạn không có quyền duyệt cấp 2");
+    if (!ctx.isL2) throw new Error("Bạn không có quyền phê duyệt cấp 2");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: booking, error: bErr } = await supabaseAdmin
       .from("booking_requests").select("*").eq("id", data.id).single();
     if (bErr || !booking) throw new Error("Không tìm thấy yêu cầu");
-    // Accept legacy "pending" too (admin can finalize older pending bookings directly)
     if (!["pending", "pending_level_2"].includes(booking.status as string)) {
       throw new Error("Yêu cầu này không ở trạng thái chờ lãnh đạo phê duyệt");
     }
+
+    // Lãnh đạo cấp 2 chỉ phê duyệt — xe/lái xe đã do cấp 1 phân.
+    // Cho phép override (admin) nếu truyền vào, ngược lại dùng giá trị đã có.
+    const vehicleId = (data.vehicle_id ?? booking.vehicle_id) as string | null;
+    const driverId = (data.driver_id ?? booking.driver_id) as string | null;
+    if (!vehicleId || !driverId) {
+      throw new Error("Yêu cầu chưa được phân xe và lái xe ở cấp 1");
+    }
+
+    // Re-check conflict (loại trừ chính booking này — đang được tạm phân công cho nó)
     const conflicts = await checkConflict({
-      vehicle_id: data.vehicle_id, driver_id: data.driver_id,
-      start_time: booking.start_time, end_time: booking.end_time, exclude_id: data.id,
+      vehicle_id: vehicleId,
+      driver_id: driverId,
+      start_time: booking.start_time as string,
+      end_time: booking.end_time as string,
+      exclude_id: data.id,
     });
     if (conflicts.length) throw new Error(conflicts.join(" • "));
 
-    // Determine final approver based on trip_scope
     const isOut = (booking.trip_scope as string | null) === "out_province";
     const finalName = isOut ? "Trần Đức Anh" : "Nguyễn Đức Thái Hoàng";
     const finalTitle = isOut ? "Giám Đốc Chi nhánh" : "Phó Giám Đốc";
@@ -450,8 +462,8 @@ export const approveBookingLevel2 = createServerFn({ method: "POST" })
       .from("booking_requests")
       .update({
         status: "approved_final",
-        vehicle_id: data.vehicle_id,
-        driver_id: data.driver_id,
+        vehicle_id: vehicleId,
+        driver_id: driverId,
         approved_by: context.userId,
         approved_at: new Date().toISOString(),
         level_2_approved_by: context.userId,
@@ -469,8 +481,8 @@ export const approveBookingLevel2 = createServerFn({ method: "POST" })
       .upsert(
         {
           booking_id: data.id,
-          vehicle_id: data.vehicle_id,
-          driver_id: data.driver_id,
+          vehicle_id: vehicleId,
+          driver_id: driverId,
           title,
           location: `${booking.pickup_location} → ${booking.destination}`,
           notes: booking.purpose,
@@ -484,8 +496,12 @@ export const approveBookingLevel2 = createServerFn({ method: "POST" })
     await writeAudit({
       userId: context.userId, action: "final_approval_completed",
       entity_id: data.id,
-      new_value: { vehicle_id: data.vehicle_id, driver_id: data.driver_id, final_approver_name: finalName },
+      new_value: { vehicle_id: vehicleId, driver_id: driverId, final_approver_name: finalName },
     });
+
+    // Gửi thông báo chính thức cho lái xe (chỉ ở bước cấp 2 phê duyệt)
+    await notifyDriverAssigned({ booking_id: data.id, driver_id: driverId });
+
     await supabaseAdmin.from("email_logs").insert({
       to_email: booking.requester_email ?? "requester@unknown",
       subject: `[Đặt xe] Yêu cầu ${booking.request_code ?? booking.tracking_code} đã được phê duyệt`,
