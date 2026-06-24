@@ -246,6 +246,29 @@ async function checkConflict(opts: {
   return messages;
 }
 
+// Resolve the auth user_id linked to a driver. If drivers.user_id is empty,
+// try to auto-link by matching drivers.email to an auth user (and persist it).
+async function resolveDriverUserId(driverId: string): Promise<string | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: driver } = await supabaseAdmin
+    .from("drivers")
+    .select("id, user_id, email")
+    .eq("id", driverId)
+    .maybeSingle();
+  if (!driver) return null;
+  if (driver.user_id) return driver.user_id;
+  if (!driver.email) return null;
+  const { data: matched } = await supabaseAdmin
+    .schema("auth" as never)
+    .from("users" as never)
+    .select("id, email")
+    .ilike("email", driver.email)
+    .maybeSingle() as { data: { id: string } | null };
+  if (!matched?.id) return null;
+  await supabaseAdmin.from("drivers").update({ user_id: matched.id }).eq("id", driver.id);
+  return matched.id;
+}
+
 // Build & insert driver notification (and audit) when L2 finalizes assignment.
 async function notifyDriverAssigned(opts: {
   booking_id: string;
@@ -259,7 +282,10 @@ async function notifyDriverAssigned(opts: {
     .select("id, full_name, user_id, email")
     .eq("id", opts.driver_id)
     .maybeSingle();
-  if (!driver?.user_id) return; // driver not linked to an auth user — skip silently
+  if (!driver) return;
+  const userId = driver.user_id ?? (await resolveDriverUserId(opts.driver_id));
+  if (!userId) return; // driver not linked to any auth user — skip silently
+
 
   const { data: booking } = await supabaseAdmin
     .from("booking_requests")
