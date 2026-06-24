@@ -246,6 +246,29 @@ async function checkConflict(opts: {
   return messages;
 }
 
+// Resolve the auth user_id linked to a driver. If drivers.user_id is empty,
+// try to auto-link by matching drivers.email to an auth user (and persist it).
+async function resolveDriverUserId(driverId: string): Promise<string | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: driver } = await supabaseAdmin
+    .from("drivers")
+    .select("id, user_id, email")
+    .eq("id", driverId)
+    .maybeSingle();
+  if (!driver) return null;
+  if (driver.user_id) return driver.user_id;
+  if (!driver.email) return null;
+  const { data: matched } = await supabaseAdmin
+    .from("profiles")
+    .select("id, email")
+    .ilike("email", driver.email)
+    .maybeSingle();
+  if (!matched?.id) return null;
+  await supabaseAdmin.from("drivers").update({ user_id: matched.id }).eq("id", driver.id);
+  return matched.id;
+}
+
+
 // Build & insert driver notification (and audit) when L2 finalizes assignment.
 async function notifyDriverAssigned(opts: {
   booking_id: string;
@@ -259,7 +282,10 @@ async function notifyDriverAssigned(opts: {
     .select("id, full_name, user_id, email")
     .eq("id", opts.driver_id)
     .maybeSingle();
-  if (!driver?.user_id) return; // driver not linked to an auth user — skip silently
+  if (!driver) return;
+  const userId = driver.user_id ?? (await resolveDriverUserId(opts.driver_id));
+  if (!userId) return; // driver not linked to any auth user — skip silently
+
 
   const { data: booking } = await supabaseAdmin
     .from("booking_requests")
@@ -288,13 +314,14 @@ async function notifyDriverAssigned(opts: {
   ].filter(Boolean) as string[];
 
   await supabaseAdmin.from("notifications").insert({
-    recipient_user_id: driver.user_id,
+    recipient_user_id: userId,
     recipient_role: "driver",
     booking_id: opts.booking_id,
     title: opts.titleOverride ?? "Anh/Chị có chuyến xe mới được phân công",
     message: lines.join("\n"),
     notification_type: opts.notification_type ?? "driver_assignment",
   });
+
 }
 
 async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: string }) {
@@ -304,7 +331,8 @@ async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: str
     .select("user_id")
     .eq("id", opts.driver_id)
     .maybeSingle();
-  if (!driver?.user_id) return;
+  const userId = driver?.user_id ?? (await resolveDriverUserId(opts.driver_id));
+  if (!userId) return;
   const { data: booking } = await supabaseAdmin
     .from("booking_requests")
     .select("request_code, tracking_code, start_time, end_time, destination")
@@ -314,7 +342,7 @@ async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: str
   const tz = "Asia/Ho_Chi_Minh";
   const fmt = (d: string) => new Date(d).toLocaleString("vi-VN", { timeZone: tz, hour12: false });
   await supabaseAdmin.from("notifications").insert({
-    recipient_user_id: driver.user_id,
+    recipient_user_id: userId,
     recipient_role: "driver",
     booking_id: opts.booking_id,
     title: "Chuyến xe đã được hủy phân công",
@@ -322,6 +350,7 @@ async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: str
     notification_type: "driver_unassigned",
   });
 }
+
 
 // ============= 2-LEVEL APPROVAL =============
 
@@ -588,23 +617,51 @@ export const listDriverBookings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Find driver record linked to this auth user
-    const { data: driver } = await supabaseAdmin
+    // 1) Find driver by user_id link
+    let { data: driver } = await supabaseAdmin
       .from("drivers")
-      .select("id, full_name")
+      .select("id, full_name, email, user_id")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (!driver) return { driver: null, bookings: [] };
+
+    // 2) Fallback — match by email of the auth user and auto-link
+    if (!driver) {
+      const authEmail = (context.claims as { email?: string } | null | undefined)?.email ?? null;
+      if (authEmail) {
+        const { data: byEmail } = await supabaseAdmin
+          .from("drivers")
+          .select("id, full_name, email, user_id")
+          .ilike("email", authEmail)
+          .maybeSingle();
+        if (byEmail) {
+          if (!byEmail.user_id) {
+            await supabaseAdmin.from("drivers").update({ user_id: context.userId }).eq("id", byEmail.id);
+          }
+          driver = byEmail;
+        }
+      }
+    }
+
+    if (!driver) {
+      return {
+        driver: null,
+        bookings: [],
+        unlinked: true,
+        message: "Tài khoản lái xe chưa được liên kết với hồ sơ lái xe. Vui lòng liên hệ quản trị viên.",
+      };
+    }
 
     const { data: bookings, error } = await supabaseAdmin
       .from("booking_requests")
       .select("id, request_code, tracking_code, requester_name, department, purpose, pickup_location, destination, start_time, end_time, status, vehicles!booking_requests_vehicle_id_fkey(name, plate_number)")
       .eq("driver_id", driver.id)
+      .in("status", ["approved", "approved_final", "in_progress", "completed"])
       .order("start_time", { ascending: true })
       .limit(500);
     if (error) throw new Error(error.message);
-    return { driver, bookings: bookings ?? [] };
+    return { driver, bookings: bookings ?? [], unlinked: false, message: null };
   });
+
 
 // Resources used in approval modal
 export const listResourcesForApproval = createServerFn({ method: "GET" })
