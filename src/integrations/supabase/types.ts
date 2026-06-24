@@ -247,6 +247,7 @@ export type Database = {
           requester_phone: string
           start_time: string
           status: Database["public"]["Enums"]["booking_status"]
+          tentatively_assigned_at: string | null
           tracking_code: string
           trip_scope: string | null
           updated_at: string
@@ -295,6 +296,7 @@ export type Database = {
           requester_phone: string
           start_time: string
           status?: Database["public"]["Enums"]["booking_status"]
+          tentatively_assigned_at?: string | null
           tracking_code?: string
           trip_scope?: string | null
           updated_at?: string
@@ -343,6 +345,7 @@ export type Database = {
           requester_phone?: string
           start_time?: string
           status?: Database["public"]["Enums"]["booking_status"]
+          tentatively_assigned_at?: string | null
           tracking_code?: string
           trip_scope?: string | null
           updated_at?: string
@@ -494,6 +497,53 @@ export type Database = {
           to_email?: string
         }
         Relationships: []
+      }
+      notifications: {
+        Row: {
+          booking_id: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          message: string
+          notification_type: string
+          read_at: string | null
+          recipient_role: string | null
+          recipient_user_id: string | null
+          title: string
+        }
+        Insert: {
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message: string
+          notification_type?: string
+          read_at?: string | null
+          recipient_role?: string | null
+          recipient_user_id?: string | null
+          title: string
+        }
+        Update: {
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message?: string
+          notification_type?: string
+          read_at?: string | null
+          recipient_role?: string | null
+          recipient_user_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "booking_requests"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       password_reset_requests: {
         Row: {
