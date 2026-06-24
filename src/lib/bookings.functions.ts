@@ -331,7 +331,8 @@ async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: str
     .select("user_id")
     .eq("id", opts.driver_id)
     .maybeSingle();
-  if (!driver?.user_id) return;
+  const userId = driver?.user_id ?? (await resolveDriverUserId(opts.driver_id));
+  if (!userId) return;
   const { data: booking } = await supabaseAdmin
     .from("booking_requests")
     .select("request_code, tracking_code, start_time, end_time, destination")
@@ -341,7 +342,7 @@ async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: str
   const tz = "Asia/Ho_Chi_Minh";
   const fmt = (d: string) => new Date(d).toLocaleString("vi-VN", { timeZone: tz, hour12: false });
   await supabaseAdmin.from("notifications").insert({
-    recipient_user_id: driver.user_id,
+    recipient_user_id: userId,
     recipient_role: "driver",
     booking_id: opts.booking_id,
     title: "Chuyến xe đã được hủy phân công",
@@ -349,6 +350,7 @@ async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: str
     notification_type: "driver_unassigned",
   });
 }
+
 
 // ============= 2-LEVEL APPROVAL =============
 
