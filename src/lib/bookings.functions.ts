@@ -617,23 +617,51 @@ export const listDriverBookings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Find driver record linked to this auth user
-    const { data: driver } = await supabaseAdmin
+    // 1) Find driver by user_id link
+    let { data: driver } = await supabaseAdmin
       .from("drivers")
-      .select("id, full_name")
+      .select("id, full_name, email, user_id")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (!driver) return { driver: null, bookings: [] };
+
+    // 2) Fallback — match by email of the auth user and auto-link
+    if (!driver) {
+      const authEmail = (context.claims as { email?: string } | null | undefined)?.email ?? null;
+      if (authEmail) {
+        const { data: byEmail } = await supabaseAdmin
+          .from("drivers")
+          .select("id, full_name, email, user_id")
+          .ilike("email", authEmail)
+          .maybeSingle();
+        if (byEmail) {
+          if (!byEmail.user_id) {
+            await supabaseAdmin.from("drivers").update({ user_id: context.userId }).eq("id", byEmail.id);
+          }
+          driver = byEmail;
+        }
+      }
+    }
+
+    if (!driver) {
+      return {
+        driver: null,
+        bookings: [],
+        unlinked: true,
+        message: "Tài khoản lái xe chưa được liên kết với hồ sơ lái xe. Vui lòng liên hệ quản trị viên.",
+      };
+    }
 
     const { data: bookings, error } = await supabaseAdmin
       .from("booking_requests")
       .select("id, request_code, tracking_code, requester_name, department, purpose, pickup_location, destination, start_time, end_time, status, vehicles!booking_requests_vehicle_id_fkey(name, plate_number)")
       .eq("driver_id", driver.id)
+      .in("status", ["approved", "approved_final", "in_progress", "completed"])
       .order("start_time", { ascending: true })
       .limit(500);
     if (error) throw new Error(error.message);
-    return { driver, bookings: bookings ?? [] };
+    return { driver, bookings: bookings ?? [], unlinked: false, message: null };
   });
+
 
 // Resources used in approval modal
 export const listResourcesForApproval = createServerFn({ method: "GET" })
