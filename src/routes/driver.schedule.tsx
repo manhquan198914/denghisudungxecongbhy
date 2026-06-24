@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { STATUS_LABEL, STATUS_COLOR, formatDateTime, formatDate } from "@/lib/booking-constants";
 import { Calendar, MapPin, Clock, User, Car, ArrowLeft, LogOut } from "lucide-react";
+import { NotificationBell } from "@/components/notification-bell";
 
 export const Route = createFileRoute("/driver/schedule")({
   ssr: false,
