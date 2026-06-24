@@ -7,15 +7,14 @@ async function assertReportAccess(userId: string) {
   const { data } = await supabaseAdmin
     .from("user_roles")
     .select("role")
-    .eq("user_id", userId)
-    .in("role", [
-      "admin", "super_admin",
-      "approver_level_1", "approver_level_2",
-      // legacy
-      "approver",
-    ]);
-  if (!data?.length) throw new Error("Bạn không có quyền xem báo cáo");
+    .eq("user_id", userId);
+  const roles = (data ?? []).map((r) => r.role);
+  const allowed = ["super_admin", "admin", "approver_level_1", "approver_level_2", "approver"];
+  if (!roles.some((r) => allowed.includes(r))) {
+    throw new Error("Bạn không có quyền xem mục báo cáo này.");
+  }
 }
+
 
 const RangeInput = z.object({
   from: z.string().min(1),
