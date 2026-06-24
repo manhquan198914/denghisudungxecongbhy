@@ -14,7 +14,14 @@ import { vi } from "date-fns/locale";
 export const Route = createFileRoute("/admin/calendar")({
   head: () => ({ meta: [{ title: "Lịch xe - VietinBank BHY" }] }),
   component: CalendarPage,
+  errorComponent: ({ error }) => (
+    <div className="rounded-lg border bg-card p-6 text-center">
+      <h2 className="text-lg font-semibold">Không thể tải lịch xe</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{error?.message || "Đã có lỗi xảy ra."}</p>
+    </div>
+  ),
 });
+
 
 function CalendarPage() {
   const list = useServerFn(listCalendarBookings);
