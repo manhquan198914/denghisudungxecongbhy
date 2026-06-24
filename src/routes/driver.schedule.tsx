@@ -223,6 +223,14 @@ function DriverSchedulePage() {
           <p className="text-sm text-muted-foreground">Lịch công tác được phân công của bạn</p>
         </div>
 
+        {(data as { unlinked?: boolean; message?: string } | undefined)?.unlinked && (
+          <Card className="mb-6 border-warning bg-warning/5">
+            <CardContent className="p-4 text-sm text-warning-foreground">
+              ⚠️ {(data as { message?: string }).message ?? "Tài khoản lái xe chưa được liên kết với hồ sơ lái xe. Vui lòng liên hệ quản trị viên."}
+            </CardContent>
+          </Card>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <Card>
