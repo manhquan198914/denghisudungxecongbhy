@@ -314,13 +314,14 @@ async function notifyDriverAssigned(opts: {
   ].filter(Boolean) as string[];
 
   await supabaseAdmin.from("notifications").insert({
-    recipient_user_id: driver.user_id,
+    recipient_user_id: userId,
     recipient_role: "driver",
     booking_id: opts.booking_id,
     title: opts.titleOverride ?? "Anh/Chị có chuyến xe mới được phân công",
     message: lines.join("\n"),
     notification_type: opts.notification_type ?? "driver_assignment",
   });
+
 }
 
 async function notifyDriverUnassigned(opts: { booking_id: string; driver_id: string }) {
