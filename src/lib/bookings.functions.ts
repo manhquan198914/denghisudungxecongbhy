@@ -259,15 +259,15 @@ async function resolveDriverUserId(driverId: string): Promise<string | null> {
   if (driver.user_id) return driver.user_id;
   if (!driver.email) return null;
   const { data: matched } = await supabaseAdmin
-    .schema("auth" as never)
-    .from("users" as never)
+    .from("profiles")
     .select("id, email")
     .ilike("email", driver.email)
-    .maybeSingle() as { data: { id: string } | null };
+    .maybeSingle();
   if (!matched?.id) return null;
   await supabaseAdmin.from("drivers").update({ user_id: matched.id }).eq("id", driver.id);
   return matched.id;
 }
+
 
 // Build & insert driver notification (and audit) when L2 finalizes assignment.
 async function notifyDriverAssigned(opts: {
