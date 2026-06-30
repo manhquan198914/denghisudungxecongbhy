@@ -72,7 +72,10 @@ async function writeAudit(opts: {
 export const createBookingRequest = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => BookingInput.parse(d))
   .handler(async ({ data }) => {
-    if (new Date(data.end_time) <= new Date(data.start_time)) {
+    // Treat the form's datetime-local strings as Asia/Ho_Chi_Minh wall-clock.
+    const startISO = vnLocalInputToISO(data.start_time)!;
+    const endISO = vnLocalInputToISO(data.end_time)!;
+    if (new Date(endISO) <= new Date(startISO)) {
       throw new Error("Thời gian về phải sau thời gian đi");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -80,7 +83,7 @@ export const createBookingRequest = createServerFn({ method: "POST" })
     const { passenger_list, ...bookingFields } = data;
     const { data: row, error } = await supabaseAdmin
       .from("booking_requests")
-      .insert({ ...bookingFields, status: "pending_level_1" as never, request_code })
+      .insert({ ...bookingFields, start_time: startISO, end_time: endISO, status: "pending_level_1" as never, request_code })
       .select("id, tracking_code, request_code")
       .single();
     if (error) throw new Error(error.message);
