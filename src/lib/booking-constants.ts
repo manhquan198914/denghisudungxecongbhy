@@ -91,3 +91,37 @@ export function formatVietnamDateTime(d: string | Date | null | undefined) {
   if (hh === "24") hh = "00";
   return `${hh}:${get("minute")} ngày ${get("day")}/${get("month")}/${get("year")}`;
 }
+
+/**
+ * Convert a "datetime-local" string (e.g. "2026-07-01T08:33") — which the user
+ * typed in Vietnam local time — into an ISO string anchored to UTC+07:00 so
+ * Postgres stores the correct instant. Idempotent: already-offsetted strings
+ * pass through unchanged.
+ */
+export function vnLocalInputToISO(s: string | null | undefined): string | null {
+  if (!s) return null;
+  // Already has timezone info (Z or ±HH:MM) — assume caller knows what they're doing.
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return s;
+  const [, y, mo, d, h, mi, se] = m;
+  return `${y}-${mo}-${d}T${h}:${mi}:${se ?? "00"}+07:00`;
+}
+
+/**
+ * Convert a stored ISO/timestamptz value back into the "YYYY-MM-DDTHH:mm"
+ * shape required by <input type="datetime-local">, expressed in Vietnam time.
+ */
+export function isoToVnLocalInput(d: string | Date | null | undefined): string {
+  if (!d) return "";
+  const date = typeof d === "string" ? new Date(d) : d;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: VN_TZ,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  }).formatToParts(date);
+  const g = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  let hh = g("hour"); if (hh === "24") hh = "00";
+  return `${g("year")}-${g("month")}-${g("day")}T${hh}:${g("minute")}`;
+}
+
