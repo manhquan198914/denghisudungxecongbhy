@@ -341,6 +341,7 @@ function DriverSchedulePage() {
             )}
           </TabsContent>
         </Tabs>
+        )}
       </main>
     </div>
   );
