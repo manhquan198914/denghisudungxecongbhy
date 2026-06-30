@@ -9,8 +9,10 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { STATUS_LABEL, STATUS_COLOR, formatDateTime, formatDate } from "@/lib/booking-constants";
-import { Calendar, MapPin, Clock, User, Car, ArrowLeft, LogOut } from "lucide-react";
+import { Calendar, MapPin, Clock, User, Car, ArrowLeft, LogOut, List, CalendarDays } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
+import { DriverCalendar } from "@/components/driver-calendar";
+import { buildGoogleCalendarUrl } from "@/lib/google-calendar";
 
 export const Route = createFileRoute("/driver/schedule")({
   ssr: false,
@@ -98,10 +100,24 @@ function BookingCard({ booking }: { booking: BookingItem }) {
           </div>
         </div>
 
-        <div className="pt-2 border-t">
+        <div className="pt-2 border-t space-y-2">
           <div className="text-sm text-muted-foreground">
             <span className="font-medium text-foreground">Mục đích:</span> {booking.purpose}
           </div>
+          <a
+            href={buildGoogleCalendarUrl({
+              title: `Chuyến xe công vụ - ${booking.destination} - ${booking.request_code ?? booking.tracking_code}`,
+              start: booking.start_time,
+              end: booking.end_time,
+              location: booking.destination,
+              details: `Người đề nghị: ${booking.requester_name}\nPhòng ban: ${booking.department}\nĐiểm xuất phát: ${booking.pickup_location}\nNơi đến: ${booking.destination}\nMục đích: ${booking.purpose}${vehicle?.plate_number ? `\nXe: ${vehicle?.name ?? ""} ${vehicle.plate_number}` : ""}`,
+            })}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center text-xs text-primary hover:underline"
+          >
+            + Thêm vào Google Calendar
+          </a>
         </div>
       </CardContent>
     </Card>
@@ -121,6 +137,7 @@ function DriverSchedulePage() {
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
   const [tab, setTab] = useState<TabKey>("today");
+  const [view, setView] = useState<"calendar" | "list">("calendar");
 
   const fetchDriverBookings = useServerFn(listDriverBookings);
   const { data, isLoading } = useQuery({
@@ -262,7 +279,27 @@ function DriverSchedulePage() {
           </Card>
         </div>
 
-        {/* Tabs */}
+        {/* View toggle */}
+        <div className="flex items-center gap-2 mb-4">
+          <Button
+            size="sm"
+            variant={view === "calendar" ? "default" : "outline"}
+            onClick={() => setView("calendar")}
+          >
+            <CalendarDays className="w-4 h-4 mr-1" /> Xem lịch
+          </Button>
+          <Button
+            size="sm"
+            variant={view === "list" ? "default" : "outline"}
+            onClick={() => setView("list")}
+          >
+            <List className="w-4 h-4 mr-1" /> Xem danh sách
+          </Button>
+        </div>
+
+        {view === "calendar" ? (
+          <DriverCalendar bookings={bookings as unknown as Parameters<typeof DriverCalendar>[0]["bookings"]} />
+        ) : (
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
           <TabsList className="w-full sm:w-auto flex flex-wrap">
             <TabsTrigger value="today">Hôm nay</TabsTrigger>
@@ -319,6 +356,7 @@ function DriverSchedulePage() {
             )}
           </TabsContent>
         </Tabs>
+        )}
       </main>
     </div>
   );
