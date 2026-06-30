@@ -129,8 +129,10 @@ export function DriverCalendar({ bookings }: { bookings: Booking[] }) {
       <div className="rounded-lg border bg-card p-2 sm:p-3 [&_.fc]:font-sans [&_.fc_.fc-toolbar-title]:text-base [&_.fc_.fc-button]:capitalize">
         <FullCalendar
           ref={calRef}
+          key={initialDate ?? "empty"}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
           initialView="timeGridWeek"
+          initialDate={initialDate}
           headerToolbar={{
             left: "prev,next today",
             center: "title",
