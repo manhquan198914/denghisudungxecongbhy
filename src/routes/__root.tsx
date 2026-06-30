@@ -77,14 +77,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "Hệ thống đặt xe công vụ - VietinBank BHY" },
+      { name: "description", content: "Hệ thống đặt xe công vụ - VietinBank BHY" },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "Hệ thống đặt xe công vụ - VietinBank BHY" },
+      { property: "og:description", content: "Hệ thống đặt xe công vụ - VietinBank BHY" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "Hệ thống đặt xe công vụ - VietinBank BHY" },
+      { name: "twitter:description", content: "Hệ thống đặt xe công vụ - VietinBank BHY" },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/1a1ce884-c8ec-4b43-b889-45087a61b5a0" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/1a1ce884-c8ec-4b43-b889-45087a61b5a0" },
     ],
     links: [
       {
