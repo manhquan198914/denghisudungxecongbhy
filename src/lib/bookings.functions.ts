@@ -207,13 +207,23 @@ export const listBookings = createServerFn({ method: "GET" })
 
 // Check overlap for vehicle/driver excluding given booking id.
 // Includes tentative assignment (pending_level_2) so a "tạm phân công" reserves the slot.
-async function checkConflict(opts: {
+type ConflictHit = {
+  kind: "vehicle" | "driver";
+  message: string;
+  request_code: string | null;
+  tracking_code: string | null;
+  start_time: string;
+  end_time: string;
+  status: string;
+};
+
+async function checkConflictDetailed(opts: {
   vehicle_id?: string | null;
   driver_id?: string | null;
   start_time: string;
   end_time: string;
   exclude_id?: string;
-}) {
+}): Promise<ConflictHit[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const RESERVED_STATUSES = [
     "pending_level_2",
@@ -222,7 +232,7 @@ async function checkConflict(opts: {
     "assigned",
     "in_progress",
   ];
-  const messages: string[] = [];
+  const hits: ConflictHit[] = [];
   for (const kind of ["vehicle", "driver"] as const) {
     const id = kind === "vehicle" ? opts.vehicle_id : opts.driver_id;
     if (!id) continue;
@@ -237,18 +247,65 @@ async function checkConflict(opts: {
     if (opts.exclude_id) q = q.neq("id", opts.exclude_id);
     const { data, error } = await q;
     if (error) throw new Error(error.message);
-    if (data?.length) {
-      const tz = "Asia/Ho_Chi_Minh";
+    for (const row of data ?? []) {
       const label = kind === "vehicle"
-        ? "Xe này đã có lịch sử dụng trong khoảng thời gian đã chọn. Vui lòng chọn xe khác."
-        : "Lái xe này đã có lịch công tác trong khoảng thời gian đã chọn. Vui lòng chọn lái xe khác.";
-      messages.push(
-        `${label} (Phiếu ${data[0].request_code ?? data[0].tracking_code}: ${new Date(data[0].start_time).toLocaleString("vi-VN", { timeZone: tz })} - ${new Date(data[0].end_time).toLocaleString("vi-VN", { timeZone: tz })})`,
-      );
+        ? "Xe đã có lịch sử dụng trùng khoảng thời gian này"
+        : "Lái xe đã có lịch công tác trùng khoảng thời gian này";
+      hits.push({
+        kind,
+        message: label,
+        request_code: row.request_code as string | null,
+        tracking_code: row.tracking_code as string | null,
+        start_time: row.start_time as string,
+        end_time: row.end_time as string,
+        status: row.status as string,
+      });
     }
   }
-  return messages;
+  return hits;
 }
+
+async function checkConflict(opts: {
+  vehicle_id?: string | null;
+  driver_id?: string | null;
+  start_time: string;
+  end_time: string;
+  exclude_id?: string;
+}) {
+  const hits = await checkConflictDetailed(opts);
+  const tz = "Asia/Ho_Chi_Minh";
+  return hits.map(
+    (h) =>
+      `${h.message} (Phiếu ${h.request_code ?? h.tracking_code}: ${new Date(h.start_time).toLocaleString("vi-VN", { timeZone: tz })} - ${new Date(h.end_time).toLocaleString("vi-VN", { timeZone: tz })})`,
+  );
+}
+
+// Public server fn for UI to preview conflicts before approving
+export const previewBookingConflict = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      booking_id: z.string().uuid(),
+      vehicle_id: z.string().uuid().optional().nullable(),
+      driver_id: z.string().uuid().optional().nullable(),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: b } = await supabaseAdmin
+      .from("booking_requests")
+      .select("start_time, end_time")
+      .eq("id", data.booking_id)
+      .maybeSingle();
+    if (!b) return [] as ConflictHit[];
+    return checkConflictDetailed({
+      vehicle_id: data.vehicle_id ?? null,
+      driver_id: data.driver_id ?? null,
+      start_time: b.start_time as string,
+      end_time: b.end_time as string,
+      exclude_id: data.booking_id,
+    });
+  });
 
 // Resolve the auth user_id linked to a driver. If drivers.user_id is empty,
 // try to auto-link by matching drivers.email to an auth user (and persist it).
