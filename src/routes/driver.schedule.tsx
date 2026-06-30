@@ -9,8 +9,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { STATUS_LABEL, STATUS_COLOR, formatDateTime, formatDate } from "@/lib/booking-constants";
-import { Calendar, MapPin, Clock, User, Car, ArrowLeft, LogOut } from "lucide-react";
+import { Calendar, MapPin, Clock, User, Car, ArrowLeft, LogOut, List, CalendarDays } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
+import { DriverCalendar } from "@/components/driver-calendar";
 
 export const Route = createFileRoute("/driver/schedule")({
   ssr: false,
