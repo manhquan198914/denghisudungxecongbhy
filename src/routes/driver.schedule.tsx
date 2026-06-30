@@ -12,6 +12,7 @@ import { STATUS_LABEL, STATUS_COLOR, formatDateTime, formatDate } from "@/lib/bo
 import { Calendar, MapPin, Clock, User, Car, ArrowLeft, LogOut, List, CalendarDays } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
 import { DriverCalendar } from "@/components/driver-calendar";
+import { buildGoogleCalendarUrl } from "@/lib/google-calendar";
 
 export const Route = createFileRoute("/driver/schedule")({
   ssr: false,
