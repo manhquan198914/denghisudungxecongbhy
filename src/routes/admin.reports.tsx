@@ -173,11 +173,11 @@ function ReportsPage() {
         <CardContent className="grid gap-3 pt-6 md:grid-cols-5">
           <div>
             <Label>Từ ngày</Label>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Input type="date" lang="vi-VN" value={from} onChange={(e) => setFrom(e.target.value)} />
           </div>
           <div>
             <Label>Đến ngày</Label>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Input type="date" lang="vi-VN" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
           <div>
             <Label>Phòng ban</Label>
