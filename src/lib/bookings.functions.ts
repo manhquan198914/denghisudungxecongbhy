@@ -653,7 +653,7 @@ export const listDriverBookings = createServerFn({ method: "GET" })
 
     const { data: bookings, error } = await supabaseAdmin
       .from("booking_requests")
-      .select("id, request_code, tracking_code, requester_name, requester_phone, requester_email, department, purpose, pickup_location, destination, start_time, end_time, status, notes, trip_scope, passengers, approved_at, approver_level_2_name, vehicles!booking_requests_vehicle_id_fkey(name, plate_number)")
+      .select("id, request_code, tracking_code, requester_name, requester_phone, requester_email, department, purpose, pickup_location, destination, start_time, end_time, status, notes, trip_scope, passengers, approved_at, level_2_approved_at, vehicles!booking_requests_vehicle_id_fkey(name, plate_number)")
       .eq("driver_id", driver.id)
       .in("status", ["approved", "approved_final", "in_progress", "completed"])
       .order("start_time", { ascending: true })
