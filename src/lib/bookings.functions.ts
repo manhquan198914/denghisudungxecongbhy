@@ -786,6 +786,7 @@ export const getBookingDocument = createServerFn({ method: "GET" })
   });
 
 export const logDocumentAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
       booking_id: z.string().uuid(),
@@ -797,9 +798,11 @@ export const logDocumentAction = createServerFn({ method: "POST" })
       ]),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("audit_logs").insert({
+      user_id: context.userId,
+      user_email: (context.claims as { email?: string })?.email ?? null,
       action: data.action,
       entity_type: "booking",
       entity_id: data.booking_id,
