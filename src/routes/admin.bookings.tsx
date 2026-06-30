@@ -72,11 +72,11 @@ function BookingsPage() {
           </div>
           <div>
             <label className="text-xs text-muted-foreground">Từ ngày</label>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Input type="date" lang="vi-VN" value={from} onChange={(e) => setFrom(e.target.value)} />
           </div>
           <div>
             <label className="text-xs text-muted-foreground">Đến ngày</label>
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Input type="date" lang="vi-VN" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
           <div>
             <label className="text-xs text-muted-foreground">Tìm kiếm</label>

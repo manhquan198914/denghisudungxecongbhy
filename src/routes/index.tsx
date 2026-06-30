@@ -282,13 +282,13 @@ function HomePage() {
                 </div>
 
                 <div>
-                  <Label>Ngày giờ đi *</Label>
-                  <Input type="datetime-local" {...form.register("start_time")} />
+                  <Label>Ngày giờ đi * <span className="text-xs text-muted-foreground">(dd/mm/yyyy hh:mm)</span></Label>
+                  <Input type="datetime-local" lang="vi-VN" {...form.register("start_time")} />
                   <p className="mt-1 text-xs text-destructive">{form.formState.errors.start_time?.message}</p>
                 </div>
                 <div>
-                  <Label>Ngày giờ về *</Label>
-                  <Input type="datetime-local" {...form.register("end_time")} />
+                  <Label>Ngày giờ về * <span className="text-xs text-muted-foreground">(dd/mm/yyyy hh:mm)</span></Label>
+                  <Input type="datetime-local" lang="vi-VN" {...form.register("end_time")} />
                   <p className="mt-1 text-xs text-destructive">{form.formState.errors.end_time?.message}</p>
                 </div>
                 <div>
