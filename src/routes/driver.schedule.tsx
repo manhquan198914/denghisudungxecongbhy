@@ -99,10 +99,24 @@ function BookingCard({ booking }: { booking: BookingItem }) {
           </div>
         </div>
 
-        <div className="pt-2 border-t">
+        <div className="pt-2 border-t space-y-2">
           <div className="text-sm text-muted-foreground">
             <span className="font-medium text-foreground">Mục đích:</span> {booking.purpose}
           </div>
+          <a
+            href={buildGoogleCalendarUrl({
+              title: `Chuyến xe công vụ - ${booking.destination} - ${booking.request_code ?? booking.tracking_code}`,
+              start: booking.start_time,
+              end: booking.end_time,
+              location: booking.destination,
+              details: `Người đề nghị: ${booking.requester_name}\nPhòng ban: ${booking.department}\nĐiểm xuất phát: ${booking.pickup_location}\nNơi đến: ${booking.destination}\nMục đích: ${booking.purpose}${vehicle?.plate_number ? `\nXe: ${vehicle?.name ?? ""} ${vehicle.plate_number}` : ""}`,
+            })}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center text-xs text-primary hover:underline"
+          >
+            + Thêm vào Google Calendar
+          </a>
         </div>
       </CardContent>
     </Card>
