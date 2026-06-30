@@ -290,7 +290,8 @@ export const previewBookingConflict = createServerFn({ method: "POST" })
       driver_id: z.string().uuid().optional().nullable(),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertApprover(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: b } = await supabaseAdmin
       .from("booking_requests")
