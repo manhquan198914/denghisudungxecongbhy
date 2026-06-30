@@ -63,6 +63,17 @@ export function DriverCalendar({ bookings }: { bookings: Booking[] }) {
     return bookings.filter((b) => b.status === statusFilter);
   }, [bookings, statusFilter]);
 
+  // Jump to first upcoming event (or earliest event if all in past) so calendar isn't blank
+  const initialDate = useMemo(() => {
+    if (!bookings.length) return undefined;
+    const now = Date.now();
+    const sorted = [...bookings].sort(
+      (a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime(),
+    );
+    const upcoming = sorted.find((b) => new Date(b.start_time).getTime() >= now);
+    return (upcoming ?? sorted[0]).start_time;
+  }, [bookings]);
+
   const events = useMemo(
     () =>
       filtered.map((b) => {
