@@ -122,6 +122,7 @@ function DriverSchedulePage() {
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
   const [tab, setTab] = useState<TabKey>("today");
+  const [view, setView] = useState<"calendar" | "list">("calendar");
 
   const fetchDriverBookings = useServerFn(listDriverBookings);
   const { data, isLoading } = useQuery({
