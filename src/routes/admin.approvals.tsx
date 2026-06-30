@@ -288,15 +288,34 @@ function ApproveL1Dialog({
   onClose: () => void; onDone: () => void;
 }) {
   const approve = useServerFn(approveBookingLevel1);
+  const previewFn = useServerFn(previewBookingConflict);
   const [vehicleId, setVehicleId] = useState("");
   const [driverId, setDriverId] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const { data: conflicts = [], isFetching: checking } = useQuery({
+    queryKey: ["conflict-preview", booking?.id, vehicleId, driverId],
+    queryFn: () =>
+      previewFn({
+        data: {
+          booking_id: booking!.id,
+          vehicle_id: vehicleId || null,
+          driver_id: driverId || null,
+        },
+      }),
+    enabled: !!booking && (!!vehicleId || !!driverId),
+  });
+
   if (!booking) return null;
+  const hasConflict = conflicts.length > 0;
   const handle = async () => {
     if (!vehicleId || !driverId) {
       toast.error("Vui lòng chọn xe và lái xe trước khi chuyển lãnh đạo phê duyệt");
+      return;
+    }
+    if (hasConflict) {
+      toast.error("Có xung đột lịch — vui lòng chọn xe/lái xe khác");
       return;
     }
     setSubmitting(true);
@@ -360,6 +379,33 @@ function ApproveL1Dialog({
               </SelectContent>
             </Select>
           </div>
+
+          {checking && (vehicleId || driverId) && (
+            <div className="text-xs text-muted-foreground">Đang kiểm tra trùng lịch...</div>
+          )}
+          {!checking && hasConflict && (
+            <div className="rounded-md border border-destructive bg-destructive/10 p-3 space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-destructive">
+                <AlertTriangle className="h-4 w-4" /> Phát hiện trùng lịch — không thể duyệt
+              </div>
+              <ul className="space-y-1 text-xs text-destructive/90">
+                {conflicts.map((c, i) => (
+                  <li key={i}>
+                    • <strong>{c.kind === "vehicle" ? "Xe" : "Lái xe"}:</strong> {c.message}
+                    {" "}<span className="font-mono">[{c.request_code ?? c.tracking_code}]</span>
+                    {" "}{formatDateTime(c.start_time)} → {formatDateTime(c.end_time)}
+                  </li>
+                ))}
+              </ul>
+              <div className="text-xs text-muted-foreground">Vui lòng chọn xe hoặc lái xe khác.</div>
+            </div>
+          )}
+          {!checking && !hasConflict && vehicleId && driverId && (
+            <div className="rounded-md border border-success/40 bg-success/10 p-2 text-xs text-success flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4" /> Không có xung đột lịch.
+            </div>
+          )}
+
           <div>
             <Label>Ghi chú xử lý (tùy chọn)</Label>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú nội bộ gửi lãnh đạo..." />
@@ -367,7 +413,7 @@ function ApproveL1Dialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Đóng</Button>
-          <Button onClick={handle} disabled={submitting || !vehicleId || !driverId}>
+          <Button onClick={handle} disabled={submitting || !vehicleId || !driverId || hasConflict || checking}>
             {submitting ? "Đang xử lý..." : "Chuyển lãnh đạo phê duyệt"}
           </Button>
         </DialogFooter>
