@@ -66,8 +66,10 @@ async function assertAdmin(userId: string) {
   if (!data?.length) throw new Error("Bạn không có quyền Admin");
 }
 
-export const getAllSettings = createServerFn({ method: "GET" }).handler(
-  async (): Promise<Record<string, JsonObj>> => {
+export const getAllSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<Record<string, JsonObj>> => {
+    await assertAdmin(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.from("app_settings").select("key, value");
     if (error) throw new Error(error.message);
@@ -77,8 +79,7 @@ export const getAllSettings = createServerFn({ method: "GET" }).handler(
       out[row.key] = { ...(out[row.key] ?? {}), ...((row.value as JsonObj) ?? {}) };
     }
     return out;
-  },
-);
+  });
 
 const SaveInput = z.object({
   key: z.string().min(1).max(64),

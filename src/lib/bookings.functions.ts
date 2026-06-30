@@ -115,7 +115,7 @@ export const createBookingRequest = createServerFn({ method: "POST" })
   });
 
 export const lookupBooking = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32).regex(/^[A-Z0-9_-]+$/i, "Mã không hợp lệ") }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const code = data.code.toUpperCase();
@@ -290,7 +290,8 @@ export const previewBookingConflict = createServerFn({ method: "POST" })
       driver_id: z.string().uuid().optional().nullable(),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertApprover(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: b } = await supabaseAdmin
       .from("booking_requests")
@@ -756,7 +757,7 @@ export const listActiveVehiclesPublic = createServerFn({ method: "GET" }).handle
 
 // Public: get booking + passengers + department + vehicle/driver for document
 export const getBookingDocument = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32).regex(/^[A-Z0-9_-]+$/i, "Mã không hợp lệ") }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const code = data.code.toUpperCase();
@@ -785,6 +786,7 @@ export const getBookingDocument = createServerFn({ method: "GET" })
   });
 
 export const logDocumentAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
       booking_id: z.string().uuid(),
@@ -796,9 +798,11 @@ export const logDocumentAction = createServerFn({ method: "POST" })
       ]),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("audit_logs").insert({
+      user_id: context.userId,
+      user_email: (context.claims as { email?: string })?.email ?? null,
       action: data.action,
       entity_type: "booking",
       entity_id: data.booking_id,
