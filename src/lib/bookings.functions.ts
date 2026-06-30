@@ -786,7 +786,6 @@ export const getBookingDocument = createServerFn({ method: "GET" })
   });
 
 export const logDocumentAction = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z.object({
       booking_id: z.string().uuid(),
@@ -798,11 +797,28 @@ export const logDocumentAction = createServerFn({ method: "POST" })
       ]),
     }).parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
+    const { getRequest } = await import("@tanstack/react-start/server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let userId: string | null = null;
+    let userEmail: string | null = null;
+    try {
+      const req = getRequest();
+      const authHeader = req?.headers?.get("authorization");
+      if (authHeader?.startsWith("Bearer ")) {
+        const token = authHeader.slice(7);
+        const { data: claimsData } = await supabaseAdmin.auth.getClaims(token);
+        if (claimsData?.claims) {
+          userId = (claimsData.claims.sub as string) ?? null;
+          userEmail = (claimsData.claims as { email?: string }).email ?? null;
+        }
+      }
+    } catch {
+      // anonymous viewer — skip user attribution
+    }
     await supabaseAdmin.from("audit_logs").insert({
-      user_id: context.userId,
-      user_email: (context.claims as { email?: string })?.email ?? null,
+      user_id: userId,
+      user_email: userEmail,
       action: data.action,
       entity_type: "booking",
       entity_id: data.booking_id,
