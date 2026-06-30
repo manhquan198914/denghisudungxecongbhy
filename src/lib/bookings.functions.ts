@@ -115,7 +115,7 @@ export const createBookingRequest = createServerFn({ method: "POST" })
   });
 
 export const lookupBooking = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ code: z.string().trim().min(4).max(32).regex(/^[A-Z0-9_-]+$/i, "Mã không hợp lệ") }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const code = data.code.toUpperCase();
