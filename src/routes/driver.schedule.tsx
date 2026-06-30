@@ -264,7 +264,27 @@ function DriverSchedulePage() {
           </Card>
         </div>
 
-        {/* Tabs */}
+        {/* View toggle */}
+        <div className="flex items-center gap-2 mb-4">
+          <Button
+            size="sm"
+            variant={view === "calendar" ? "default" : "outline"}
+            onClick={() => setView("calendar")}
+          >
+            <CalendarDays className="w-4 h-4 mr-1" /> Xem lịch
+          </Button>
+          <Button
+            size="sm"
+            variant={view === "list" ? "default" : "outline"}
+            onClick={() => setView("list")}
+          >
+            <List className="w-4 h-4 mr-1" /> Xem danh sách
+          </Button>
+        </div>
+
+        {view === "calendar" ? (
+          <DriverCalendar bookings={bookings as unknown as Parameters<typeof DriverCalendar>[0]["bookings"]} />
+        ) : (
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
           <TabsList className="w-full sm:w-auto flex flex-wrap">
             <TabsTrigger value="today">Hôm nay</TabsTrigger>
