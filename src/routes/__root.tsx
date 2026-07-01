@@ -87,8 +87,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@Lovable" },
       { name: "twitter:title", content: "Hệ thống đặt xe công vụ - VietinBank BHY" },
       { name: "twitter:description", content: "Hệ thống đặt xe công vụ - VietinBank BHY" },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/1a1ce884-c8ec-4b43-b889-45087a61b5a0" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/1a1ce884-c8ec-4b43-b889-45087a61b5a0" },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/DF1sc1T6sPd3kpHTRJuHuSeCy092/social-images/social-1782869014309-Su_Dung_xe_cong.webp" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/DF1sc1T6sPd3kpHTRJuHuSeCy092/social-images/social-1782869014309-Su_Dung_xe_cong.webp" },
     ],
     links: [
       {
