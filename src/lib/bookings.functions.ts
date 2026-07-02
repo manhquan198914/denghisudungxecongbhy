@@ -6,13 +6,13 @@ import { vnLocalInputToISO } from "@/lib/booking-constants";
 const PassengerInput = z.object({
   full_name: z.string().trim().min(1).max(100),
   position: z.string().trim().max(100).optional().nullable(),
-  phone: z.string().trim().max(30).optional().nullable(),
+  phone: z.string().trim().regex(/^[0-9+\s().-]{8,20}$/).optional().nullable(),
 });
 
 const BookingInput = z.object({
   requester_name: z.string().trim().min(2).max(100),
   requester_phone: z.string().trim().regex(/^[0-9+\s().-]{8,20}$/),
-  requester_email: z.string().trim().email().max(150).optional().nullable(),
+  requester_email: z.string().trim().email().max(150),
   department: z.string().trim().min(1).max(100),
   department_id: z.string().uuid().optional().nullable(),
   position: z.string().trim().max(100).optional().nullable(),
@@ -75,10 +75,29 @@ export const createBookingRequest = createServerFn({ method: "POST" })
     // Treat the form's datetime-local strings as Asia/Ho_Chi_Minh wall-clock.
     const startISO = vnLocalInputToISO(data.start_time)!;
     const endISO = vnLocalInputToISO(data.end_time)!;
+    if (new Date(startISO) <= new Date()) {
+      throw new Error("Thời gian đi phải ở trong tương lai");
+    }
     if (new Date(endISO) <= new Date(startISO)) {
       throw new Error("Thời gian về phải sau thời gian đi");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.passenger_list.length > 0 && data.passenger_list.length !== data.passengers) {
+      throw new Error("Danh sách người sử dụng xe phải khớp với tổng số người tham gia");
+    }
+    if (data.requested_vehicle_id) {
+      const { data: requestedVehicle, error: vehicleError } = await supabaseAdmin
+        .from("vehicles")
+        .select("seats, active")
+        .eq("id", data.requested_vehicle_id)
+        .maybeSingle();
+      if (vehicleError || !requestedVehicle || !requestedVehicle.active) {
+        throw new Error("Xe đề xuất không tồn tại hoặc hiện không hoạt động");
+      }
+      if (data.passengers > requestedVehicle.seats) {
+        throw new Error(`Xe đề xuất chỉ có ${requestedVehicle.seats} chỗ, không đủ cho ${data.passengers} người`);
+      }
+    }
     const request_code = await nextRequestCode();
     const { passenger_list, ...bookingFields } = data;
     const { data: row, error } = await supabaseAdmin
@@ -99,7 +118,7 @@ export const createBookingRequest = createServerFn({ method: "POST" })
       );
     }
     await writeAudit({
-      userEmail: data.requester_email ?? null,
+      userEmail: data.requester_email,
       action: "create_booking",
       entity_id: row.id,
       new_value: { request_code: row.request_code, ...bookingFields },
