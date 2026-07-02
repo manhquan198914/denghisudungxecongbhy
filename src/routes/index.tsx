@@ -28,13 +28,14 @@ export const Route = createFileRoute("/")({
 const passengerSchema = z.object({
   full_name: z.string().trim().max(100).optional().or(z.literal("")),
   position: z.string().trim().max(100).optional().or(z.literal("")),
-  phone: z.string().trim().max(30).optional().or(z.literal("")),
+  phone: z.string().trim().regex(/^[0-9+\s().-]{8,20}$/, "Số điện thoại không hợp lệ").optional().or(z.literal("")),
 });
 
 const schema = z.object({
   requester_name: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự").max(100),
   requester_phone: z.string().trim().regex(/^[0-9+\s().-]{8,20}$/, "Số điện thoại không hợp lệ"),
   department: z.string().min(1, "Chọn phòng ban"),
+  requester_email: z.string().trim().email("Email không hợp lệ").max(150),
   department_id: z.string().uuid().optional(),
   position: z.string().trim().max(100).optional().or(z.literal("")),
   trip_scope: z.enum(["in_province", "out_province"], { required_error: "Chọn loại chuyến đi" }),
@@ -47,6 +48,23 @@ const schema = z.object({
   passengers: z.coerce.number().int().min(1, "Tối thiểu 1 người").max(60),
   notes: z.string().max(1000).optional(),
   passenger_list: z.array(passengerSchema).optional(),
+}).superRefine((data, ctx) => {
+  const start = new Date(data.start_time);
+  const end = new Date(data.end_time);
+  if (!Number.isNaN(start.getTime()) && start <= new Date()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["start_time"], message: "Thời gian đi phải ở trong tương lai" });
+  }
+  if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end <= start) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["end_time"], message: "Thời gian về phải sau thời gian đi" });
+  }
+  const namedPassengers = (data.passenger_list ?? []).filter((p) => (p.full_name ?? "").trim().length > 0);
+  if (namedPassengers.length > 0 && namedPassengers.length !== data.passengers) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["passenger_list"],
+      message: "Danh sách người sử dụng xe phải khớp với tổng số người tham gia",
+    });
+  }
 });
 type FormData = z.infer<typeof schema>;
 
@@ -104,6 +122,13 @@ function HomePage() {
           phone: (p.phone ?? "").trim() || null,
         }))
         .filter((p) => p.full_name.length > 0);
+      const requestedVehicle = vehicles?.find((vehicle) => vehicle.id === values.requested_vehicle_id);
+      if (requestedVehicle && values.passengers > requestedVehicle.seats) {
+        form.setError("requested_vehicle_id", {
+          message: `Xe đề xuất chỉ có ${requestedVehicle.seats} chỗ, không đủ cho ${values.passengers} người`,
+        });
+        return;
+      }
       const res = await submit({
         data: {
           ...values,
@@ -114,7 +139,7 @@ function HomePage() {
           passenger_list: cleanPassengers,
         },
       });
-      setSubmitted({ code: res.tracking_code });
+      setSubmitted({ code: res.request_code ?? res.tracking_code });
       form.reset({
         passengers: 1,
         passenger_list: [
@@ -209,6 +234,19 @@ function HomePage() {
                   <Input {...form.register("requester_phone")} placeholder="0912xxxxxx" />
                   <p className="mt-1 text-xs text-destructive">{form.formState.errors.requester_phone?.message}</p>
                 </div>
+                <div className="md:col-span-2">
+                  <Label>Email người đề nghị *</Label>
+                  <Input
+                    type="email"
+                    autoComplete="email"
+                    {...form.register("requester_email")}
+                    placeholder="nguyenvana@vietinbank.vn"
+                  />
+                  <p className="mt-1 text-xs text-destructive">{form.formState.errors.requester_email?.message}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Kết quả phê duyệt và thông tin chuyến đi sẽ được gửi tới địa chỉ này.
+                  </p>
+                </div>
                 <div>
                   <Label>Phòng ban *</Label>
                   <Select
@@ -279,6 +317,7 @@ function HomePage() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <p className="mt-1 text-xs text-destructive">{form.formState.errors.requested_vehicle_id?.message}</p>
                 </div>
 
                 <div>
@@ -339,6 +378,9 @@ function HomePage() {
                       </div>
                     ))}
                   </div>
+                  <p className="mt-1 text-xs text-destructive">
+                    {form.formState.errors.passenger_list?.root?.message}
+                  </p>
                 </div>
 
                 <div className="md:col-span-2">
